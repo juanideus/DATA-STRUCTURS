@@ -328,7 +328,7 @@ test('abre un tema mediante un enlace compartible', async ({ page }) => {
 test('expone rutas, enlaces y metadatos rastreables en ambos idiomas', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('meta[name="application-name"]')).toHaveAttribute('content', 'DSA Lab');
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/dsa-lab-mark.png');
   const structuredData = JSON.parse(await page.locator('#dsa-structured-data').textContent());
   const website = structuredData['@graph'].find(item => item['@type'] === 'WebSite');
   expect(website).toMatchObject({
