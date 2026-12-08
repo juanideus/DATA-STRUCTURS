@@ -185,6 +185,8 @@ body{background:
 .brand-home:focus-visible{outline:2px solid #ffbd88;outline-offset:5px}
 .brand-home .brand-mark{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;line-height:0;transition:transform .2s,box-shadow .2s}
 .brand-home .brand-mark svg{display:block;width:21px;height:21px}
+.brand-home .brand-mark{width:54px;height:60px;flex:0 0 54px;overflow:visible;background:transparent;box-shadow:none}
+.brand-home .brand-mark img{display:block;width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(255,230,213,.3))}
 .brand-copy{min-width:0}
 .brand-copy>span{white-space:nowrap}
 
@@ -833,6 +835,8 @@ html[data-dark-mode="true"] .educational-description .description-tip strong{col
 .opening-header{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:20px}
 .opening-header>div{display:flex;align-items:center;gap:11px}.opening-header p{margin:0}.opening-header strong,.opening-header small{display:block}.opening-header strong{font-size:14px}.opening-header small{margin-top:2px;color:#9eacbe;font-size:9px;letter-spacing:.04em}
 .opening-logo{width:40px;height:40px;display:grid;place-items:center;border-radius:9px;background:var(--orange);color:#fff}
+.opening-logo{width:54px;height:54px;overflow:visible;background:transparent}
+.opening-logo img{display:block;width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(255,230,213,.3))}
 .opening-header button{height:38px;padding:0 13px;border:1px solid rgba(255,255,255,.2);border-radius:7px;display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.06);color:#f7f9fc;font-size:11px;font-weight:700;cursor:pointer;transition:.2s}
 .opening-header button:hover{border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.11);transform:translateX(2px)}
 .opening-content{position:relative;z-index:2;flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.65fr);align-items:center;gap:clamp(40px,7vw,100px);padding:55px 2% 45px}

@@ -354,7 +354,7 @@ function OpeningIntro({ onDone }) {
   return <section ref={dialogRef} tabIndex="-1" className={`opening-intro ${leaving ? 'is-leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby="opening-title">
     <div className="opening-surface">
       <header className="opening-header">
-        <div><span className="opening-logo"><Boxes size={22}/></span><p><strong>DSA Lab</strong><small>{copy.visual}</small></p></div>
+        <div><span className="opening-logo"><img src="/dsa-lab-mark.png" alt="" width="40" height="40"/></span><p><strong>DSA Lab</strong><small>{copy.visual}</small></p></div>
         <button type="button" onClick={enterNow}>{copy.enter} <ArrowRight size={15}/></button>
       </header>
 
