@@ -31,7 +31,7 @@ for (const algorithm of [null, ...algorithms]) {
         `hreflang="en" href="${seoUrl(algorithm?.id ?? null, 'en')}"`,
         'id="dsa-structured-data"',
         `name="application-name" content="${SITE_NAME}"`,
-        'rel="icon" type="image/svg+xml" href="/favicon.svg"',
+        'rel="icon" type="image/png" href="/dsa-lab-mark.png"',
         `"url":"${SITE_HOME_URL}"`,
         `"name":"${SITE_NAME}"`,
         `"alternateName":${JSON.stringify(SITE_ALTERNATE_NAMES)}`,
@@ -61,9 +61,9 @@ const robots = await readFile(resolve(dist, 'robots.txt'), 'utf8');
 if (!robots.includes('Allow: /') || !robots.includes('/sitemap.xml')) failures.push('robots.txt no permite el rastreo o no declara el sitemap');
 
 try {
-  await access(resolve(dist, 'favicon.svg'));
+  await access(resolve(dist, 'dsa-lab-mark.png'));
 } catch {
-  failures.push('falta el favicon estable en dist/favicon.svg');
+  failures.push('falta el favicon estable en dist/dsa-lab-mark.png');
 }
 
 if (failures.length) {

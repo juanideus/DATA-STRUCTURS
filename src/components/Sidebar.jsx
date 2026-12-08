@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { Boxes, ChevronDown, PanelLeftClose, Search, Shield, Sparkles, X } from 'lucide-react';
+import { ChevronDown, PanelLeftClose, Search, Shield, Sparkles, X } from 'lucide-react';
 import { algorithms, categories, navigationIndexes } from '../data/algorithms.js';
 import { useDialogFocus } from '../accessibility/useDialogFocus.js';
 import { categoryNames, localizeAlgorithm, useLanguage } from '../i18n.jsx';
@@ -34,7 +34,7 @@ function Sidebar({ selected, onSelect, onHome, query, setQuery, mobileOpen, setM
   return <aside ref={sidebarRef} tabIndex={mobileOpen ? -1 : undefined} data-tour="sidebar" className={`sidebar ${mobileOpen ? 'open' : ''} ${collapsed ? 'collapsed' : ''}`} role={mobileOpen ? 'dialog' : undefined} aria-modal={mobileOpen ? true : undefined} aria-label={navigationLabel}>
     <div className="brand">
       <a className="brand-home" href={seoPath(null, language)} onClick={event => { event.preventDefault(); onHome(); setMobileOpen(false); }} aria-label={t('welcome')}>
-        <span className="brand-mark"><Boxes size={21}/></span>
+        <span className="brand-mark"><img src="/dsa-lab-mark.png" alt="" width="42" height="42"/></span>
         <span className="brand-copy"><strong>DSA Lab</strong><span>{t('visualAlgorithms')}</span></span>
       </a>
       <button className="sidebar-collapse-button" onClick={onToggle} aria-label={t('hideMenu')} title={t('hideMenu')}><PanelLeftClose size={18}/></button>
