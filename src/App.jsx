@@ -30,7 +30,7 @@ import { createMultiwayTree } from './logic/multiwayTree.js';
 import { initialNaryParents } from './logic/naryTree.js';
 import { createSpatialPartitionTree } from './logic/spatialPartitionTree.js';
 import { createOpenAddressingTable } from './logic/openAddressing.js';
-import { getSectionTestLockedUntil } from './logic/sectionTests.js';
+import { getSectionTestLockedUntil } from './logic/sectionTestStorage.js';
 import { categoryDescriptions, categoryNames, localizeAlgorithm, translateCodeText, translateLearningText, translateOperationLabel, useLanguage } from './i18n.jsx';
 import { pageSeo, seoPath, seoUrl, SOCIAL_IMAGE_URL, structuredData } from './seo.js';
 
@@ -53,6 +53,7 @@ const SUDOKU_START = [
 ];
 
 const NORMAL_FRAME_DELAY = 800;
+const INITIAL_OPERATION_MESSAGE = { message: 'Usa los controles para modificar la estructura y observar el resultado.' };
 
 const redBlackColorsFor = (algorithm, values) => algorithm.id === 'rojo-negro'
   ? createRedBlackTree(values).snapshot().colors
@@ -486,8 +487,7 @@ function App() {
   const [demoEdges, setDemoEdges] = useState(() => edgesForAlgorithm(startingAlgorithm));
   const [demoPositions, setDemoPositions] = useState(() => positionsForAlgorithm(startingAlgorithm));
   const [demoMap, setDemoMap] = useState(DEFAULT_PATH_MAP);
-  const [operationMessage, setOperationMessage] = useState('Usa los controles para modificar la estructura y observar el resultado.');
-  const [operationMessageTranslation, setOperationMessageTranslation] = useState(null);
+  const [operationMessage, setOperationMessage] = useState(INITIAL_OPERATION_MESSAGE);
   const [operationStatus, setOperationStatus] = useState('idle');
   const [challengeMode, setChallengeMode] = useState(false);
   const [challengeScenarioKey, setChallengeScenarioKey] = useState(0);
@@ -512,7 +512,9 @@ function App() {
   const javaOverview = operationGroup(baseAlgorithm) === 'list'
     ? `El código muestra la clase Node, head, size y los enlaces next${baseAlgorithm.id.includes('doble') ? ' y prev' : ''}. No existe una variable de cola: cada recorrido parte en head y avanza del índice 0 hacia adelante. Cada if se evalúa antes de entrar únicamente al bloque que corresponde.`
     : baseAlgorithm.id === 'pila'
-      ? 'La pila usa un arreglo y la variable top. Push aumenta top antes de guardar; Pop limpia el elemento actual y después disminuye top. La animación muestra cada cambio por separado.'
+      ? language === 'en'
+        ? 'The stack uses an array and an index called top. Push increments top before storing a value. Pop clears the current slot before decrementing top. The animation shows each change separately.'
+        : 'La pila usa un arreglo y la variable top. Push aumenta top antes de guardar; Pop limpia el elemento actual y después disminuye top. La animación muestra cada cambio por separado.'
       : baseAlgorithm.id === 'cola'
         ? 'La cola usa nodos y dos referencias: front indica quién sale primero y rear dónde se agrega. Enqueue enlaza al final y Dequeue avanza front en O(1), sin desplazar todos los elementos.'
     : baseAlgorithm.id === 'matriz-dispersa'
@@ -536,11 +538,11 @@ function App() {
     isTheoryPage
       ? ''
       : codeMode === 'java'
-        ? javaCodeFactory?.(codeContextAlgorithm ?? baseAlgorithm, activeOperation) ?? '// Cargando código Java…'
+        ? javaCodeFactory?.(codeContextAlgorithm ?? baseAlgorithm, activeOperation, language) ?? t('loadingJava')
         : codeMode === 'cpp'
-          ? cppCodeFactory?.(codeContextAlgorithm ?? baseAlgorithm, activeOperation) ?? '// Cargando código C++…'
+          ? cppCodeFactory?.(codeContextAlgorithm ?? baseAlgorithm, activeOperation) ?? t('loadingCpp')
         : getOperationPseudocode(codeContextAlgorithm ?? baseAlgorithm, activeOperation, language)
-  ), [activeOperation, baseAlgorithm, codeContextAlgorithm, codeMode, isTheoryPage, javaCodeFactory, cppCodeFactory, language]);
+  ), [activeOperation, baseAlgorithm, codeContextAlgorithm, codeMode, isTheoryPage, javaCodeFactory, cppCodeFactory, language, t]);
   const displayedCode = useMemo(() => translateCodeText(sourceCode, language, codeMode), [codeMode, language, sourceCode]);
   const codeLines = useMemo(() => displayedCode.split('\n'), [displayedCode]);
   const highlightedCodeLine = activeCodeLine;
@@ -624,12 +626,10 @@ function App() {
     }).catch(() => {
       if (!active) return;
       setOperationStatus('error');
-      setOperationMessage(language === 'en'
-        ? 'The operation code could not be loaded. Reload the page and try again.'
-        : 'No se pudo cargar el código de la operación. Recarga la página e inténtalo de nuevo.');
+      setOperationMessage({ key: 'codeLoadFailed' });
     });
     return () => { active = false; };
-  }, [isTheoryPage, javaCodeFactory, language]);
+  }, [isTheoryPage, javaCodeFactory]);
   useEffect(() => {
     if (isTheoryPage || codeMode !== 'cpp' || cppCodeFactory || !supportsCpp(baseAlgorithm.id)) return;
     let active = true;
@@ -638,12 +638,10 @@ function App() {
     }).catch(() => {
       if (!active) return;
       setOperationStatus('error');
-      setOperationMessage(language === 'en'
-        ? 'The operation code could not be loaded. Reload the page and try again.'
-        : 'No se pudo cargar el código de la operación. Recarga la página e inténtalo de nuevo.');
+      setOperationMessage({ key: 'codeLoadFailed' });
     });
     return () => { active = false; };
-  }, [baseAlgorithm.id, codeMode, cppCodeFactory, isTheoryPage, language]);
+  }, [baseAlgorithm.id, codeMode, cppCodeFactory, isTheoryPage]);
   useEffect(() => {
     if (codeMode === 'cpp' && !supportsCpp(baseAlgorithm.id)) {
       operationRequestRef.current += 1;
@@ -669,8 +667,7 @@ function App() {
     if (frame.edges) setDemoEdges(frame.edges.map(edge => [...edge]));
     setStep(frameIndex);
     setActiveCodeLine(frame.codeLine ?? null);
-    setOperationMessage(frame.message);
-    setOperationMessageTranslation(frame.messageEn ? { source: frame.message, english: frame.messageEn } : null);
+    setOperationMessage({ message: frame.message, messageEn: frame.messageEn });
   };
 
   useEffect(()=>{ window.scrollTo({ top: 0, behavior: 'auto' }); },[showWelcome, selectedId]);
@@ -735,7 +732,7 @@ function App() {
     setActiveOperation(getOperationDefinition(nextAlgorithm).actions[0]?.id ?? null);
     setOperationFrames([]);
     setActiveCodeLine(null);
-    setOperationMessage('Usa los controles para modificar la estructura y observar el resultado.');
+    setOperationMessage(INITIAL_OPERATION_MESSAGE);
     setOperationStatus('idle');
     setChallengeMode(false);
     setStep(0);
@@ -822,7 +819,7 @@ function App() {
     setDemoMap(DEFAULT_PATH_MAP);
     setOperationFrames([]);
     setActiveCodeLine(null);
-    setOperationMessage('Estructura restablecida a su estado inicial.');
+    setOperationMessage({ message: 'Estructura restablecida a su estado inicial.' });
     setOperationStatus('idle');
     setChallengeScenarioKey(current => current + 1);
     setStep(0);
@@ -844,7 +841,7 @@ function App() {
     setDemoPositions(positionsForAlgorithm(baseAlgorithm));
     setOperationFrames([]);
     setActiveCodeLine(null);
-    setOperationMessage(t(['dijkstra', 'a-star'].includes(baseAlgorithm.id) ? 'searchClearedMessage' : 'dataClearedMessage'));
+    setOperationMessage({ key: ['dijkstra', 'a-star'].includes(baseAlgorithm.id) ? 'searchClearedMessage' : 'dataClearedMessage' });
     setOperationStatus('idle');
     setChallengeScenarioKey(current => current + 1);
     setStep(0);
@@ -870,9 +867,7 @@ function App() {
     setDemoMap(nextMap);
     setOperationFrames([]);
     setActiveCodeLine(null);
-    setOperationMessage(['dijkstra','a-star'].includes(baseAlgorithm.id)
-      ? `Se generó un mapa nuevo para ${baseAlgorithm.name}. Los puntos cambiaron de ubicación.`
-      : `Se generó un nuevo ejemplo para ${baseAlgorithm.name}.`);
+    setOperationMessage({ key: 'exampleGenerated' });
     setOperationStatus('idle');
     setChallengeScenarioKey(current => current + 1);
     setStep(0);
@@ -893,7 +888,7 @@ function App() {
   const copyCode = async () => {
     const codeAlgorithm = codeContextAlgorithm ?? baseAlgorithm;
     const code = codeMode === 'java'
-      ? (await loadJavaCodeFactory())(codeAlgorithm, activeOperation)
+      ? (await loadJavaCodeFactory())(codeAlgorithm, activeOperation, language)
       : codeMode === 'cpp'
         ? (await loadCppCodeFactory())(codeAlgorithm, activeOperation)
       : displayedCode;
@@ -954,7 +949,7 @@ function App() {
       ]);
       if (requestId !== operationRequestRef.current) return;
       codeForAnimation = typeof codeFactoryOrText === 'function'
-        ? codeFactoryOrText(codeAlgorithm, actionId)
+        ? codeFactoryOrText(codeAlgorithm, actionId, language)
         : codeFactoryOrText;
       setCodeContextAlgorithm(codeAlgorithm);
       ({ executeOperation } = operationModule);
@@ -965,9 +960,7 @@ function App() {
       setOperationFrames([]);
       setActiveCodeLine(null);
       setOperationStatus('error');
-      setOperationMessage(language === 'en'
-        ? 'The operation could not be loaded. Reload the page and try again.'
-        : 'No se pudo cargar la operación. Recarga la página e inténtalo de nuevo.');
+      setOperationMessage({ key: 'operationLoadFailed' });
       return;
     }
     const result = executeOperation({
@@ -1094,8 +1087,25 @@ function App() {
               }),
           };
         }
-        const outputParameter = ['cola', 'pila'].includes(baseAlgorithm.id)
-          && ['return removed;', 'return front.value;', 'return values[top];'].includes(frame.codeNeedle);
+        if (['cola', 'pila'].includes(baseAlgorithm.id)) {
+          const method = actionId === 'front' ? 'peekFront' : actionId;
+          if (frame.codeNeedle === 'return null;') {
+            const stack = baseAlgorithm.id === 'pila';
+            return {
+              ...frame, codeNeedle,
+              message: `${method} devuelve false porque la ${stack ? 'pila' : 'cola'} está vacía. El parámetro de salida no cambia.`,
+              messageEn: `${method} returns false because the ${stack ? 'stack' : 'queue'} is empty. The output parameter is unchanged.`,
+            };
+          }
+          if (frame.codeNeedle === 'return removed;') {
+            const removed = baseAlgorithm.id === 'pila' ? previousValues.at(-1) : previousValues[0];
+            return {
+              ...frame, codeNeedle,
+              message: `${method} devuelve true y entrega ${removed} por referencia en removed.`,
+              messageEn: `${method} returns true and passes ${removed} back through the reference parameter removed.`,
+            };
+          }
+        }
         const matrixOutputAllocation = baseAlgorithm.id === 'matriz'
           && ['matrix-row', 'matrix-column'].includes(actionId)
           && frame.codeNeedle === 'int[] result = new int[SIZE];';
@@ -1103,9 +1113,7 @@ function App() {
           && ['matrix-row', 'matrix-column'].includes(actionId)
           && frame.codeNeedle === 'return result;';
         const matrixName = actionId === 'matrix-row' ? 'copyRow' : 'copyColumn';
-        return { ...frame, codeNeedle, ...(outputParameter && {
-          message: `${frame.message} En C++ el dato se entrega por referencia y el retorno booleano indica éxito.`,
-        }), ...(matrixOutputAllocation && {
+        return { ...frame, codeNeedle, ...(matrixOutputAllocation && {
           message: `El método ${matrixName} recibe output[] como búfer; cada celda se copiará ahí.`,
         }), ...(matrixOutputReturn && {
           message: `La función devuelve true; output[] contiene [${frame.variables?.find(variable => variable.name === 'result')?.value ?? ''}].`,
@@ -1136,6 +1144,7 @@ function App() {
       const output = traceFrames.at(-1);
       output.completed = false;
       output.message = `El dato ${previousValues[baseAlgorithm.id === 'pila' ? previousValues.length - 1 : 0]} se copia al parámetro de salida value.`;
+      output.variables = output.variables?.map(variable => variable.name === 'retorno' ? { ...variable, name: 'value' } : variable);
       traceFrames.push({ ...output, codeNeedle: 'return true;', message: 'La consulta devuelve true: el dato se entregó sin modificar la estructura.', completed: true });
     }
     if (codeMode === 'cpp' && result.ok && traceFrames?.length && baseAlgorithm.id === 'cola' && actionId === 'clear') {
@@ -1312,8 +1321,7 @@ function App() {
     if (firstFrame.hashTable) setDemoHashTable(firstFrame.hashTable);
     if (firstFrame.unionRanks) setDemoUnionRanks(firstFrame.unionRanks);
     setDemoEdges((firstFrame.edges ?? result.edges).map(edge => [...edge]));
-    setOperationMessage(firstFrame.message);
-    setOperationMessageTranslation(firstFrame.messageEn ? { source: firstFrame.message, english: firstFrame.messageEn } : null);
+    setOperationMessage({ message: firstFrame.message, messageEn: firstFrame.messageEn });
     setOperationStatus(result.ok === false ? 'error' : 'success');
     setActiveCodeLine(firstFrame.codeLine ?? null);
     setStep(0);
@@ -1352,7 +1360,7 @@ function App() {
     }
     if (willOpen) {
       setChallengeScenarioKey(current => current + 1);
-      setOperationMessage('Predice el resultado antes de comprobarlo con la animación.');
+      setOperationMessage({ message: 'Predice el resultado antes de comprobarlo con la animación.' });
       setOperationStatus('idle');
     }
     setChallengeMode(willOpen);
@@ -1402,8 +1410,8 @@ function App() {
           <div className="visual-statusbar"><div className={`step-badge ${currentAnimationFrame?.iteration != null ? 'loop-step' : ''}`}>{!currentAnimationFrame ? t('currentState') : currentAnimationFrame?.loopExit ? <>{t('loopEnd')}</> : currentAnimationFrame?.iteration != null ? <>{t('iteration')} <b>{Math.min(currentAnimationFrame.iteration + 1, currentAnimationFrame.totalIterations)}/{currentAnimationFrame.totalIterations}</b></> : <>{t('step')} <b>{String(step+1).padStart(2,'0')}</b></>}</div>{currentAnimationFrame?.traceMode === 'summary' && <span>{language === 'en' ? 'State overview · no line-by-line trace' : 'Resumen de estados · sin traza línea por línea'}</span>}{currentAnimationFrame?.codeUnmapped && <span>{language === 'en' ? 'No exact code-line mapping for this step' : 'Este paso no tiene una línea equivalente exacta'}</span>}</div>
           <div className="canvas-grid" data-visualizer={algorithm.id}><Suspense fallback={<div className="description-loading" aria-label={t('loadingDescription')}><span/></div>}><MemoizedVisualizer algorithm={visualAlgorithm} step={operationFrames.length ? currentAnimationFrame?.position ?? 0 : 0}/></Suspense></div>
           {challengeMode
-            ? <Suspense fallback={<section className="challenge-panel" aria-label="Cargando desafío"/>}><ChallengePanel algorithm={algorithm} values={operationFrames.at(-1)?.failed ? demoValues : operationFrames.at(-1)?.values ?? demoValues} playing={playing} scenarioKey={challengeScenarioKey} onVerify={handleOperation}/></Suspense>
-            : <OperationsPanel algorithm={baseAlgorithm} message={language === 'en' ? currentAnimationFrame?.messageEn ?? (operationMessageTranslation?.source === operationMessage ? operationMessageTranslation.english : operationMessage) : operationMessage} status={operationStatus === 'success' && currentAnimationFrame && step < totalSteps - 1 ? 'running' : operationStatus} activeOperation={activeOperation} onAction={handleOperation}/>}
+            ? <Suspense fallback={<section className="challenge-panel" aria-label={t('loadingChallenge')}/>}><ChallengePanel algorithm={algorithm} values={operationFrames.at(-1)?.failed ? demoValues : operationFrames.at(-1)?.values ?? demoValues} playing={playing} scenarioKey={challengeScenarioKey} onVerify={handleOperation}/></Suspense>
+            : <OperationsPanel algorithm={baseAlgorithm} message={operationMessage} status={operationStatus === 'success' && currentAnimationFrame && step < totalSteps - 1 ? 'running' : operationStatus} activeOperation={activeOperation} onAction={handleOperation}/>}
           <div className="player"><button disabled={!operationFrames.length || step === 0} onClick={()=>goToStep(step-1)} aria-label={t('previous')}><ArrowLeft size={17}/></button><button className="play" disabled={!operationFrames.length} onClick={togglePlayback} aria-label={playing?t('pause'):t('play')} title={!operationFrames.length ? (language === 'en' ? 'Run an operation to enable playback' : 'Ejecuta una operación para habilitar la reproducción') : undefined}>{playing?<Pause size={18}/>:<Play size={18}/>}<span>{playing?t('pause'):t('play')}</span></button><button disabled={!operationFrames.length || step >= totalSteps - 1} onClick={()=>goToStep(step+1)} aria-label={t('next')}><ArrowRight size={17}/></button><div className="timeline"><span style={{width:`${operationFrames.length ? ((step+1)/totalSteps)*100 : 0}%`}}/></div><label><span>{t('speed')}</span><select aria-label={t('speed')} value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option></select><ChevronDown size={13}/></label></div>
         </article>
 
@@ -1422,7 +1430,7 @@ function App() {
           <pre ref={codePanelRef}><CodeListing lines={codeLines} activeLine={highlightedCodeLine}/></pre>
           <div className="full-code-trigger"><button type="button" onClick={() => setFullCodeOpen(true)} aria-haspopup="dialog"><Maximize2 size={15}/>{language === 'en' ? 'View full code' : 'Ver código completo'}</button></div>
           <VariablesPanel frame={currentAnimationFrame} algorithm={algorithm} step={step} playing={playing}/>
-          <div className="note"><CircleHelp size={17}/><p><strong>{codeMode === 'java' ? `${language === 'en' ? 'Basic Java' : 'Java básico'} · ${activeOperationLabel}` : codeMode === 'cpp' ? `C++ · ${activeOperationLabel}` : language === 'en' ? 'What happens here?' : '¿Qué ocurre aquí?'}</strong><span>{baseAlgorithm.id === 'arbol-enhebrado' ? javaOverview : codeMode !== 'pseudo' ? currentAnimationFrame?.iteration != null ? language === 'en' ? `The loop is at iteration ${Math.min(currentAnimationFrame.iteration + 1, currentAnimationFrame.totalIterations)} of ${currentAnimationFrame.totalIterations}. The highlighted line and active element advance together.` : `El ciclo está en la iteración ${Math.min(currentAnimationFrame.iteration + 1, currentAnimationFrame.totalIterations)} de ${currentAnimationFrame.totalIterations}. La línea iluminada y el elemento activo avanzan juntos.` : codeMode === 'cpp' ? language === 'en' ? 'The panel shows the C++ implementation of this operation, including its helper methods.' : 'El panel muestra la implementación en C++ de esta operación, incluidos sus métodos auxiliares.' : language === 'en' ? 'The code uses small variables, arrays, loops, conditions, and methods. Each highlighted line matches the visible change in the structure.' : javaOverview : step === 0 ? translateLearningText('Se prepara el estado inicial y la estructura auxiliar.', language) : step >= totalSteps-1 ? translateLearningText('El algoritmo completa la operación y devuelve el resultado.', language) : language === 'en' ? `The active element at step ${step+1} is processed and the state is updated.` : `Se procesa el elemento activo del paso ${step+1} y se actualiza el estado.`}</span></p></div>
+          <div className="note"><CircleHelp size={17}/><p><strong>{codeMode === 'java' ? `${language === 'en' ? 'Basic Java' : 'Java básico'} · ${activeOperationLabel}` : codeMode === 'cpp' ? `C++ · ${activeOperationLabel}` : language === 'en' ? 'What happens here?' : '¿Qué ocurre aquí?'}</strong><span>{baseAlgorithm.id === 'arbol-enhebrado' ? javaOverview : codeMode !== 'pseudo' ? currentAnimationFrame?.iteration != null ? language === 'en' ? `The loop is at iteration ${Math.min(currentAnimationFrame.iteration + 1, currentAnimationFrame.totalIterations)} of ${currentAnimationFrame.totalIterations}. The highlighted line and active element advance together.` : `El ciclo está en la iteración ${Math.min(currentAnimationFrame.iteration + 1, currentAnimationFrame.totalIterations)} de ${currentAnimationFrame.totalIterations}. La línea iluminada y el elemento activo avanzan juntos.` : codeMode === 'cpp' ? language === 'en' ? 'The panel shows the C++ implementation of this operation, including its helper methods.' : 'El panel muestra la implementación en C++ de esta operación, incluidos sus métodos auxiliares.' : language === 'en' && baseAlgorithm.id !== 'pila' ? 'The code uses variables, arrays, loops, conditions, and short methods. Each highlighted line matches the visible change in the structure.' : javaOverview : step === 0 ? translateLearningText('Se prepara el estado inicial y la estructura auxiliar.', language) : step >= totalSteps-1 ? translateLearningText('El algoritmo completa la operación y devuelve el resultado.', language) : language === 'en' ? `The active element at step ${step+1} is processed and the state is updated.` : `Se procesa el elemento activo del paso ${step+1} y se actualiza el estado.`}</span></p></div>
         </article>
       </section>
 

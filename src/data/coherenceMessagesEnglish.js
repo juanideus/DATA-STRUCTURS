@@ -1,4 +1,12 @@
 const exactMessages = new Map([
+  ['La estructura ya está vacía.', 'The structure is already empty.'],
+  ['La estructura está vacía.', 'The structure is empty.'],
+  ['Estructura vaciada.', 'Structure cleared.'],
+  ['Todos los bits fueron limpiados.', 'All bits were cleared.'],
+  ['Ingresa un valor válido antes de ejecutar la operación.', 'Enter a valid value before running the operation.'],
+  ['Ingresa un índice existente y un valor válido.', 'Enter an existing index and a valid value.'],
+  ['Ingresa un índice existente.', 'Enter an existing index.'],
+  ['El índice debe estar dentro del rango permitido.', 'The index must be within the allowed range.'],
   ['Esta lección usa enteros de 32 bits; no admite decimales. La división trunca hacia cero.', 'This lesson uses 32-bit integers, not decimals. Division truncates toward zero.'],
   ['Cada operando debe ser un entero entre 0 y 2147483647. Usa una resta para representar un valor negativo.', 'Each operand must be an integer from 0 through 2147483647. Use subtraction to represent a negative value.'],
   ['El árbol de expresión está incompleto.', 'The expression tree is incomplete.'],
@@ -29,6 +37,11 @@ const exactMessages = new Map([
 ]);
 
 const sentencePatterns = [
+  // Preserve the source line verbatim, even when it contains Spanish identifiers or literals.
+  [/^Ejecutando línea (\d+): (.*)$/s, ([, line, code]) => `Executing line ${line}: ${code}`],
+  [/^La condición de la línea (\d+) es (verdadera|falsa): (.*)$/s, ([, line, outcome, code]) => `The condition on line ${line} is ${outcome === 'verdadera' ? 'true' : 'false'}: ${code}`],
+  [/^Iteración (\d+) de (\d+): línea (\d+), (.*)$/s, ([, count, total, line, code]) => `Iteration ${count} of ${total}: line ${line}, ${code}`],
+  [/^El bucle termina después de (\d+) iteraciones\.$/, ([, count]) => `The loop ends after ${count} ${count === '1' ? 'iteration' : 'iterations'}.`],
   [/^Trie de sufijos reconstruido desde el texto ([A-Z]+)\.$/, ([, text]) => `Suffix trie rebuilt from text ${text}.`],
   [/^(-?\d+) fue agregado al (inicio|final)\.$/, ([, value, end]) => `${value} was added at the ${end === 'inicio' ? 'start' : 'end'}.`],
   [/^(-?\d+) fue insertado en el índice (\d+)\.$/, ([, value, index]) => `${value} was inserted at index ${index}.`],

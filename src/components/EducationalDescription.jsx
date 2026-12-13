@@ -7,6 +7,7 @@ import { useLanguage } from '../i18n.jsx';
 import { getEnglishEducationalDescription } from '../data/educationalDescriptionsEnglish.js';
 
 const englishExampleCopy = {
+  pila: { title: 'Push and pop with an array', explanation: 'The index top points to the last value pushed onto the stack.' },
   'segment-tree': { title: 'Combine a range sum', explanation: 'Use long for sums, skip disjoint segments and use fully covered nodes. node.sum is also long.' },
   'fenwick-tree': { title: 'Query a prefix sum', explanation: 'bit and sum use long to avoid int overflow. i & -i moves the internal, one-based index backward.' },
   'lru-cache': { title: 'Move an entry to the back', explanation: 'tail is the most recent end; head holds the entry evicted first.' },
@@ -55,6 +56,8 @@ export default function EducationalDescription({ algorithm }) {
     ? line.replace('// Método auxiliar utilizado arriba:', '// Helper method used above:')
       .replace('// agregar al frente', '// add at the front')
       .replace('// agregar al final', '// add at the back')
+      .replace('// vuelve al inicio', '// link back to the first node')
+      .replace('// la raíz siempre es negra', '// the root is always black')
     : line);
 
   const copy = language === 'en' ? {

@@ -3,6 +3,7 @@ import { englishAlgorithmDescriptions, englishAlgorithmNames } from './data/algo
 import { translateComplexity } from './data/complexityTranslations.js';
 import { languageFromPath } from './seo.js';
 import { translateCoherenceMessage } from './data/coherenceMessagesEnglish.js';
+export { translateOperationLabel } from './data/operationLabels.js';
 
 const LanguageContext = createContext(null);
 const LANGUAGE_KEY = 'dsa-language';
@@ -21,6 +22,9 @@ const ui = {
     operation: 'Operación', result: 'Resultado', review: 'Revisar', completedOperation: 'Operación completada', typeHere: 'Escribe aquí', run: 'Ejecutar',
     realTimeVariables: 'Variables en tiempo real', currentState: 'Estado actual', running: 'Ejecutando', finished: 'Finalizado', error: 'Error',
     panelState: 'El panel refleja el estado visible de la estructura en este paso.',
+    loadingChallenge: 'Cargando desafío', loadingJava: '// Cargando código Java…', loadingCpp: '// Cargando código C++…',
+    codeLoadFailed: 'No se pudo cargar el código de la operación. Recarga la página e inténtalo de nuevo.',
+    operationLoadFailed: 'No se pudo cargar la operación. Recarga la página e inténtalo de nuevo.',
     loopState: 'Estos valores cambian al mismo tiempo que la línea activa y la animación.',
     loopExit: 'La condición dio false: el ciclo termina y el programa continúa.',
   },
@@ -37,6 +41,9 @@ const ui = {
     operation: 'Operation', result: 'Result', review: 'Review', completedOperation: 'Operation completed', typeHere: 'Type here', run: 'Run',
     realTimeVariables: 'Real-time variables', currentState: 'Current state', running: 'Running', finished: 'Finished', error: 'Error',
     panelState: 'The panel reflects the structure state visible at this step.',
+    loadingChallenge: 'Loading challenge', loadingJava: '// Loading Java code…', loadingCpp: '// Loading C++ code…',
+    codeLoadFailed: 'The operation code could not be loaded. Reload the page and try again.',
+    operationLoadFailed: 'The operation could not be loaded. Reload the page and try again.',
     loopState: 'These values change together with the active line and the animation.',
     loopExit: 'The condition evaluated to false: the loop ends and the program continues.',
   },
@@ -53,39 +60,25 @@ export const categoryDescriptions = {
   'Recursión': 'Recursive problem solving', Ordenamientos: 'Comparison, distribution, and ordering', Backtracking: 'Exploring solutions', Otros: 'Specialized structures',
 };
 
-const operationLabels = {
-  Valor:'Value','Índice':'Index','Prioridad':'Priority',Palabra:'Word','Clave':'Key',Bloque:'Block','Expresión':'Expression',
-  'Origen / vértice':'Source / vertex',Destino:'Destination',Peso:'Weight','Número n':'Number n','Cantidad de discos':'Number of disks',Tamaño:'Size',
-  'Elemento A':'Element A','Elemento B':'Element B',Elemento:'Element',Fila:'Row',Columna:'Column',Coeficiente:'Coefficient',Exponente:'Exponent',
-  'Punto / valor':'Point / value','Valor / delta':'Value / delta','Índice / límite':'Index / limit','Código Java simple':'Simple Java code',
-  'Lista generalizada':'Generalized list','Agregar inicio':'Add at start','Agregar final':'Add at end','Agregar en índice':'Add at index',
-  'Actualizar índice':'Update index','Eliminar inicio':'Remove start','Eliminar final':'Remove end','Eliminar índice':'Remove at index',
-  Vaciar:'Clear','Ver frente':'View front','Agregar frente':'Add front','Quitar frente':'Remove front','Quitar final':'Remove end',
-  'Insertar inicio':'Insert at start','Insertar final':'Insert at end','Insertar en índice':'Insert at index','Eliminar valor':'Remove value',Buscar:'Search',
-  Insertar:'Insert',Eliminar:'Delete','Insertar nodo':'Insert node','Eliminar nodo':'Delete node',Preorden:'Preorder',Inorden:'Inorder',Postorden:'Postorder',
-  'Inorden sin pila':'Inorder without stack','Insertar punto':'Insert point',Recorrer:'Traverse','Extraer raíz':'Extract root','Ver raíz':'View root',
-  'Insertar palabra':'Insert word','Buscar palabra':'Search word','Eliminar palabra':'Delete word','Actualizar índice':'Update index','Suma prefijo':'Prefix sum',
-  'Texto / patrón':'Text / pattern','Reconstruir desde texto':'Rebuild from text','Buscar patrón':'Search pattern','Eliminar patrón':'Delete pattern',
-  'Mínimo prefijo':'Prefix minimum',Restablecer:'Reset','Insertar clave':'Insert key','Eliminar clave':'Delete key','Recorrer hojas':'Traverse leaves','Recorrer claves':'Traverse keys',
-  'Agregar bloque':'Add block','Quitar bloque':'Remove block','Calcular raíz':'Calculate root',Construir:'Build',Evaluar:'Evaluate',Prefija:'Prefix',Postfija:'Postfix',
-  'Construir AST':'Build AST','Recorrer preorden':'Preorder traversal',Guardar:'Save','Buscar clave':'Search key','Agregar vértice':'Add vertex',
-  'Eliminar vértice':'Remove vertex','Agregar arista':'Add edge','Eliminar arista':'Remove edge','Recorrer BFS':'Run BFS','Recorrer DFS':'Run DFS',
-  'Buscar ruta':'Find path',Agregar:'Add',Mezclar:'Shuffle',Ordenar:'Sort',Calcular:'Calculate','Crear torres':'Create towers',Resolver:'Solve',
-  'Ejecutar paso a paso':'Run step by step','Resolver recursivamente':'Solve recursively','Siguiente paso':'Next step','Resolver 9×9':'Solve 9×9',
-  Unir:'Union','Encontrar raíz':'Find root',Comprobar:'Check','Limpiar bits':'Clear bits','Insertar / actualizar':'Insert / update',
-  'Buscar posición':'Find position','Eliminar posición':'Delete position','Recorrer fila':'Traverse row','Recorrer columna':'Traverse column',
-  'Vaciar matriz':'Clear matrix','Guardar valor':'Save value','Consultar celda':'Read cell',Transponer:'Transpose',Rellenar:'Fill',Limpiar:'Clear',
-  'Insertar / agrupar en A':'Insert / combine in A','Insertar / agrupar en B':'Insert / combine in B','Eliminar de A':'Delete from A','Eliminar de B':'Delete from B',
-  'Sumar A + B':'Add A + B','Limpiar C':'Clear C','Construir lista':'Build list','Obtener Head':'Get Head','Obtener Tail':'Get Tail',
-  'Calcular longitud':'Calculate length','Calcular profundidad':'Calculate depth','Compartir raíz':'Share root','Liberar referencia':'Release reference',
-  'Ejecutar DFS':'Run DFS','Ejecutar BFS':'Run BFS','Ejecutar Prim':'Run Prim','Ejecutar Kruskal':'Run Kruskal','Ejecutar Dijkstra':'Run Dijkstra','Ejecutar A*':'Run A*',
-};
-
-export function translateOperationLabel(value, language) {
-  return language === 'en' ? (operationLabels[value] ?? value) : value;
-}
-
 const exactLearningText = {
+  'retorno': 'return value',
+  'posición activa': 'active position',
+  'condición': 'condition',
+  'celda': 'cell',
+  'índice del nodo': 'node index', 'índice lineal': 'linear index', 'índice válido': 'valid index',
+  'posición final': 'final position', 'posición válida': 'valid position',
+  'clave': 'key', 'clave actual': 'current key', 'estado': 'state', 'sentido': 'direction',
+  'aristas elegidas': 'selected edges', 'costo total': 'total cost', 'nuevo costo': 'new cost',
+  '¿mejora?': 'improvement?', 'ruta': 'path', 'movimiento': 'move',
+  'factor de balance': 'balance factor', 'nodo activo': 'active node', 'nodos creados': 'nodes created',
+  'nivel': 'level', 'level restante': 'remaining level', 'longitud nivel 1': 'level 1 length',
+  'nuevo prefijo': 'new prefix', 'ref raíz': 'root reference count',
+  'eje activo': 'active axis', 'punto activo': 'active point', 'punto objetivo': 'target point',
+  'valor anterior': 'previous value', 'valor buscado': 'search value', 'valor nuevo': 'new value',
+  'límite': 'limit', 'rango': 'range', 'fuera de rango': 'out of range',
+  'objetivo': 'target', 'tipo': 'type', 'número': 'number', 'pista': 'clue',
+  'intentos agrupados': 'grouped attempts', 'coeficiente agrupado': 'combined coefficient',
+  'términos en C': 'terms in C', 'resultado': 'result', 'resultado parcial': 'partial result',
   'Estructura vacía': 'Empty structure',
   'Árbol vacío': 'Empty tree',
   'Grafo vacío': 'Empty graph',
@@ -129,35 +122,6 @@ const learningReplacements = [
   ['LT y RT distinguen enlaces reales de hilos; root.left enlaza los datos y root.right vuelve a root', 'LT and RT distinguish real links from threads; root.left links the data and root.right returns to root'],
   ['un sendero marcado entre nodos con una cabecera que indica inicio y fin', 'a marked path between nodes with a header identifying the start and end'],
   ['recorrer en inorden sin pila auxiliar', 'traverse inorder without an auxiliary stack'],
-  ['Observa el diagrama. ¿Qué tema representa mejor esta organización?', 'Look at the diagram. Which topic best represents this organization?'],
-  ['¿Cuál es la idea central de', 'What is the central idea of'], ['Durante cualquier operación válida de', 'During any valid operation of'],
-  ['¿qué propiedad debe conservarse?', 'which property must be preserved?'], ['¿Qué estructura o algoritmo elegirías para', 'Which data structure or algorithm would you choose to'],
-  ['¿Qué analogía ayuda a comprender', 'Which analogy helps explain'], ['¿Qué estructura o algoritmo coincide con esta definición?', 'Which data structure or algorithm matches this definition?'],
-  ['¿Qué complejidad o conjunto de conceptos corresponde a', 'Which complexity or set of concepts belongs to'], ['¿Qué paso de pseudocódigo es coherente con', 'Which pseudocode step is consistent with'],
-  ['¿Qué concepto es necesario para comprender', 'Which concept is necessary to understand'], ['¿Cuál afirmación NO describe correctamente a', 'Which statement does NOT correctly describe'],
-  ['¿Qué propiedad diferencia a', 'Which property distinguishes'], ['¿Qué consecuencia tiene romper la propiedad', 'What happens if the property is broken'],
-  ['¿Qué operación es válida para', 'Which operation is valid for'], ['¿Cuál es otra operación propia de', 'Which is another operation provided by'],
-  ['¿Qué operación NO es característica de', 'Which operation is NOT characteristic of'], ['La propiedad esencial es que', 'The essential property is that'],
-  ['está diseñado para', 'is designed to'], ['Puede imaginarse como', 'It can be imagined as'], ['La definición corresponde a', 'The definition belongs to'],
-  ['la respuesta correcta es', 'the correct answer is'], ['Un paso propio del procedimiento es', 'A step in this procedure is'],
-  ['Uno de sus conceptos fundamentales es', 'One of its fundamental concepts is'], ['corresponde a', 'belongs to'], ['no a', 'not to'],
-  ['se distingue porque', 'is distinguished because'], ['dejaría de garantizar su comportamiento correcto hasta restaurar esa propiedad', 'would stop guaranteeing correct behavior until that property is restored'],
-  ['La estructura o el algoritmo deja de garantizar su comportamiento correcto', 'The data structure or algorithm no longer guarantees correct behavior'],
-  ['La complejidad se vuelve siempre O(1)', 'The complexity always becomes O(1)'], ['Los datos se ordenan automáticamente', 'The data is sorted automatically'], ['No ocurre ningún cambio lógico', 'No logical change occurs'],
-  ['forma parte de las operaciones definidas para', 'is one of the operations defined for'], ['también corresponde a', 'also belongs to'], ['pertenece a otra estructura o algoritmo', 'belongs to another data structure or algorithm'],
-  ['Se cambió de pestaña o se ocultó DSA Lab.', 'The tab changed or DSA Lab was hidden.'], ['La ventana de DSA Lab perdió el foco.', 'The DSA Lab window lost focus.'],
-  ['Se intentó cambiar de sección durante la prueba.', 'A section change was attempted during the test.'], ['Se utilizó la navegación del navegador durante la prueba.', 'Browser navigation was used during the test.'],
-  ['Se cerró o recargó la página durante la prueba.', 'The page was closed or reloaded during the test.'],
-  ['Si eliminamos el elemento del inicio', 'If we remove the first element'], ['¿qué valor quedará en el índice 0?', 'which value will remain at index 0?'],
-  ['El arreglo tiene', 'The array has'], ['elementos. Si agregamos', 'elements. If we add'], ['al final, ¿en qué índice quedará?', 'at the end, at which index will it be placed?'],
-  ['Los índices empiezan en 0.', 'Indices start at 0.'], ['Si ejecutamos Pop', 'If we run Pop'], ['¿cuál será el nuevo tope después de retirar', 'what will the new top be after removing'],
-  ['Una pila sigue la regla LIFO', 'A stack follows the LIFO rule'], ['Si hacemos Push', 'If we run Push'], ['¿qué valor quedará en el tope de la pila?', 'which value will be at the top of the stack?'],
-  ['Si ejecutamos Dequeue y sale', 'If we run Dequeue and remove'], ['¿qué valor se convertirá en el nuevo front?', 'which value will become the new front?'],
-  ['Una cola sigue la regla FIFO', 'A queue follows the FIFO rule'], ['Si hacemos Enqueue', 'If we run Enqueue'], ['¿qué valor quedará señalado por rear?', 'which value will rear point to?'],
-  ['¿cuántos nodos se compararán antes de encontrarlo?', 'how many nodes will be compared before finding it?'], ['¿Dónde se insertará', 'Where will'],
-  ['al seguir las comparaciones del Binary Search Tree?', 'be inserted after following the Binary Search Tree comparisons?'], ['¿Cuál será la nueva raíz?', 'What will the new root be?'],
-  ['Después de insertar', 'After inserting'], ['¿qué factor de balance tendrá la raíz', 'what balance factor will root'], ['más alto a la izquierda', 'higher on the left'],
-  ['más alto a la derecha', 'higher on the right'], ['alturas iguales', 'equal heights'],
   ['¿Qué ocurre aquí?', 'What happens here?'], ['Java básico', 'Basic Java'],
   ['El ciclo está en la iteración', 'The loop is at iteration'], ['La línea iluminada y el elemento activo avanzan juntos.', 'The highlighted line and the active element advance together.'],
   ['Se procesa el elemento activo del paso', 'The active element at step'], ['y se actualiza el estado.', 'is processed and the state is updated.'],
@@ -270,7 +234,7 @@ const linearTracePatterns = [
     [/^Ingresa un valor válido antes de ejecutar (Push|Enqueue)\.$/, m => `Enter a valid value before running ${m[1]}.`],
 ];
 
-/** Translates runtime teaching text (operation traces, questions and diagram captions). */
+/** Translates runtime teaching text such as operation traces and variable labels. */
 export function translateLearningText(value, language) {
   if (language !== 'en' || typeof value !== 'string') return value;
   const coherenceMessage = translateCoherenceMessage(value);

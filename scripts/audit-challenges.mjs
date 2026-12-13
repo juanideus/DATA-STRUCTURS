@@ -35,6 +35,18 @@ for (const algorithmId of CHALLENGE_ALGORITHM_IDS) {
     assert.ok(challenge.options.length >= 2 && challenge.options.length <= 4);
     assert.equal(new Set(challenge.options.map(option => option.label)).size, challenge.options.length);
     assert.ok(challenge.options.some(option => option.id === challenge.correctChoiceId));
+    const englishLabels = challenge.options.map(option => option.labelEn);
+    assert.equal(new Set(englishLabels).size, challenge.options.length, `${algorithmId}: duplicate English answers`);
+    for (const text of [challenge.questionEn, challenge.hintEn, challenge.explanationEn, ...englishLabels]) {
+      assert.ok(typeof text === 'string' && text.trim(), `${algorithmId}/${attempt}: missing English challenge text`);
+      assert.doesNotMatch(text, /[¿¡áéíóúñ]|\b(?:undefined|la|el|los|las|del|valor|datos|pila|cola|insertar|buscar|eliminar|agregar|ejecutar|vaciar)\b/iu, `${algorithmId}/${attempt}: ${text}`);
+    }
+    if (algorithmId === 'pila') {
+      const top = challenge.options.find(option => option.id === challenge.correctChoiceId).labelEn;
+      assert.match(challenge.questionEn, /on top of the stack\?/);
+      assert.match(challenge.hintEn, challenge.action.id === 'pop' ? /LIFO/ : /Push/);
+      assert.ok(challenge.explanationEn.includes(top), `Stack: English feedback must explain the new top (${top})`);
+    }
 
     const result = executeOperation({
       algorithm,

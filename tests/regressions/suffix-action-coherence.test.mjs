@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { parseAst } from 'rolldown/parseAst';
 import { algorithms } from '../../src/data/algorithms.js';
 import { getBeginnerCpp } from '../../src/data/beginnerCpp.js';
 import { getBeginnerJava } from '../../src/data/beginnerJava.js';
 import { getOperationPseudocode } from '../../src/data/operationPseudocode.js';
+import { translateOperationLabel } from '../../src/data/operationLabels.js';
 import { getOperationDefinition } from '../../src/logic/operationMetadata.js';
 import { executeOperation } from '../../src/logic/operations.js';
 
@@ -45,15 +44,7 @@ test('suffix rebuilding pseudocode covers every suffix and replacing the old tex
   assert.equal(run('set-word', 'CASA1').ok, false);
 });
 
-test('suffix-specific controls have English labels and other tries preserve word operations', async () => {
-  const source = readFileSync(new URL('../../src/i18n.jsx', import.meta.url), 'utf8');
-  const ast = parseAst(source, { lang: 'jsx' }, 'i18n.jsx');
-  const catalog = ast.body.find(node => node.type === 'VariableDeclaration'
-    && node.declarations.some(item => item.id.name === 'operationLabels'));
-  const translator = ast.body.find(node => node.type === 'ExportNamedDeclaration'
-    && node.declaration?.type === 'FunctionDeclaration' && node.declaration.id.name === 'translateOperationLabel');
-  const extracted = [catalog, translator].map(node => source.slice(node.start, node.end)).join('\n');
-  const { translateOperationLabel } = await import(`data:text/javascript;base64,${Buffer.from(extracted).toString('base64')}`);
+test('suffix-specific controls have English labels and other tries preserve word operations', () => {
   assert.deepEqual(['Texto / patrón', 'Reconstruir desde texto', 'Buscar patrón', 'Eliminar patrón'].map(label => translateOperationLabel(label, 'en')),
     ['Text / pattern', 'Rebuild from text', 'Search pattern', 'Delete pattern']);
   const trie = algorithms.find(item => item.id === 'trie');

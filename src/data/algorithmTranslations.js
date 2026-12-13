@@ -69,7 +69,7 @@ export const englishAlgorithmDescriptions = {
   ast: 'Represents the meaningful structure of Java statements, operators, identifiers, and literals.',
   'arbol-binario': 'Each node has at most one left child and one right child.', bst: 'Keeps smaller values on the left and larger values on the right.',
   avl: 'A self-balancing BST whose subtree heights never differ by more than one.', heap: 'A complete tree that keeps its greatest element at the root.',
-  trie: 'A prefix tree in which every path represents a word.', grafo: 'A set of vertices connected by undirected edges.',
+  trie: 'A tree that shares common prefixes and marks the end of each stored word.', grafo: 'A set of vertices connected by undirected edges.',
   'grafo-dirigido': 'Its edges have a direction, from a source toward a destination.', dfs: 'Explores as deeply as possible before backtracking.',
   'hash-table': 'Maps keys to array positions through a hash function.',
   'hash-open': 'Resolves collisions by probing another cell in the same table.',

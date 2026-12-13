@@ -2,14 +2,23 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardCheck, ShieldAlert, X, XCircle } from 'lucide-react';
 import { createSectionTest, gradeSectionTest, lockSectionTest, saveSectionTestResult } from '../logic/sectionTests.js';
 import { useDialogFocus } from '../accessibility/useDialogFocus.js';
-import { translateLearningText, useLanguage } from '../i18n.jsx';
+import { useLanguage } from '../i18n.jsx';
 
 const violationLabels = {
-  hidden: 'Se cambió de pestaña o se ocultó DSA Lab.',
-  blur: 'La ventana de DSA Lab perdió el foco.',
-  navigation: 'Se intentó cambiar de sección durante la prueba.',
-  history: 'Se utilizó la navegación del navegador durante la prueba.',
-  unload: 'Se cerró o recargó la página durante la prueba.',
+  en: {
+    hidden: 'You switched tabs or hid DSA Lab.',
+    blur: 'The DSA Lab window lost focus.',
+    navigation: 'You tried to switch topics during the test.',
+    history: 'You used the browser navigation controls during the test.',
+    unload: 'You closed or reloaded the page during the test.',
+  },
+  es: {
+    hidden: 'Se cambió de pestaña o se ocultó DSA Lab.',
+    blur: 'La ventana de DSA Lab perdió el foco.',
+    navigation: 'Se intentó cambiar de sección durante la prueba.',
+    history: 'Se utilizó la navegación del navegador durante la prueba.',
+    unload: 'Se cerró o recargó la página durante la prueba.',
+  },
 };
 const LINEAR_VISUAL_TYPES = new Set(['array', 'queue', 'deque', 'linked-list', 'skip-list', 'polynomial', 'cache']);
 const TREE_VISUAL_TYPES = new Set(['tree', 'general-tree', 'nary-tree', 'binary-tree', 'bst', 'avl', 'red-black', 'splay', 'threaded-tree', 'heap', 'range-tree', 'btree', 'merkle', 'trie', 'expression', 'ast']);
@@ -41,18 +50,33 @@ function QuestionVisual({ visual, language }) {
       <path className="diagram-dashed" d="M94 99 C24 151 22 16 151 17 M210 99 C279 144 283 17 189 17 M94 99 Q115 141 150 69 M210 99 Q181 141 150 69"/>
       {[[170,18,'root'],[150,61,'B'],[94,99,'A'],[210,99,'C']].map(([x,y,label], index) => <g key={index}><circle className={index === 0 ? 'diagram-threaded-header' : undefined} cx={x} cy={y} r={index ? 16 : 19}/><text className={index === 0 ? 'diagram-threaded-header-text' : undefined} x={x} y={y+4}>{label}</text></g>)}
     </g>;
+  } else if (type === 'fibonacci-heap') {
+    drawing = <>
+      <text className="diagram-label" x="150" y="12">{language === 'en' ? 'minimum' : 'mínimo'}</text>
+      <path className="diagram-dashed" d="M60 37 H240"/>
+      <path d="M60 37 L60 91 M150 37 L118 91 M150 37 L182 91"/>
+      {[[60,37,7],[150,37,3],[240,37,24],[60,91,18],[118,91,31],[182,91,39]].map(([x,y,key]) =>
+        <g key={key}><circle className={key === 3 ? 'diagram-accent' : undefined} cx={x} cy={y} r="17"/><text x={x} y={y+4}>{key}</text></g>)}
+    </>;
   } else if (TREE_VISUAL_TYPES.has(type)) {
-    const root = type === 'trie' ? 'P' : type === 'expression' ? '+' : type === 'ast' ? '=' : type === 'heap' ? '90' : type === 'bst' ? '50' : type === 'avl' ? '40' : type === 'splay' ? '↑' : 'R';
+    const root = type === 'trie' ? 'P' : type === 'expression' ? '+' : type === 'ast' ? '=' : type === 'splay' ? '↑' : 'R';
+    const keys = {
+      bst: [50,25,75,10,35,65,90],
+      'red-black': [40,20,60,10,30,50,70],
+      avl: [40,20,60,10,30,50,70],
+      heap: [90,70,80,15,40,50,20],
+    }[type] ?? [root, type === 'trie' ? 'R' : 'A', type === 'trie' ? 'E' : 'B', 'C', 'D', 'E', type === 'trie' ? '•' : 'F'];
     drawing = <>
       <path d="M150 40 L92 77 M150 40 L208 77 M92 77 L60 112 M92 77 L120 112 M208 77 L180 112 M208 77 L240 112"/>
-      {[[150,32,root],[92,76,type === 'trie'?'R':'A'],[208,76,type === 'trie'?'E':'B'],[60,116,'C'],[120,116,'D'],[180,116,'E'],[240,116,type === 'trie'?'•':'F']].map(([x,y,label], index)=><g key={index}><circle cx={x} cy={y} r={index?16:19}/><text x={x} y={y+4}>{label}</text></g>)}
+      {[[150,32],[92,76],[208,76],[60,116],[120,116],[180,116],[240,116]].map(([x,y], index) =>
+        <g key={index} className={type === 'red-black' ? (index === 1 || index === 2 ? 'red' : 'black') : undefined}>
+          <circle cx={x} cy={y} r={index ? 16 : 19}/><text x={x} y={y+4}>{keys[index]}</text>
+        </g>)}
       {type === 'btree' && <rect className="diagram-accent" x="122" y="15" width="56" height="34" rx="7"/>}
       {type === 'merkle' && <text className="diagram-label" x="132" y="8">{language === 'en' ? 'root hash' : 'hash raíz'}</text>}
       {type === 'heap' && <text className="diagram-label" x="124" y="8">{language === 'en' ? 'maximum' : 'máximo'}</text>}
       {type === 'avl' && <><text className="diagram-label" x="150" y="8">BF = 0</text><text className="diagram-label" x="92" y="53">BF = 0</text></>}
-      {type === 'red-black' && <><circle className="diagram-red-node" cx="92" cy="76" r="16"/><circle className="diagram-red-node" cx="208" cy="76" r="16"/><text x="92" y="80">R</text><text x="208" y="80">R</text></>}
       {type === 'splay' && <path className="diagram-route" d="M60 116 C60 42 118 20 145 28"/>}
-      {type === 'bst' && <><text x="92" y="80">25</text><text x="208" y="80">75</text></>}
     </>;
   } else if (type === 'graph' || type === 'route') {
     drawing = <>
@@ -85,10 +109,10 @@ function QuestionVisual({ visual, language }) {
   } else if (type === 'oop') {
     drawing = <><rect x="105" y="20" width="100" height="65" rx="8"/><text x="155" y="43">{language === 'en' ? 'Class' : 'Clase'}</text><path d="M115 52 L195 52"/><text className="diagram-label" x="125" y="70">{language === 'en' ? 'state + methods' : 'estado + métodos'}</text><path d="M155 87 L95 112 M155 87 L215 112"/><circle cx="90" cy="120" r="20"/><circle cx="220" cy="120" r="20"/><text className="diagram-label" x="72" y="148">{language === 'en' ? 'object' : 'objeto'}</text><text className="diagram-label" x="202" y="148">{language === 'en' ? 'object' : 'objeto'}</text></>;
   } else {
-    drawing = <><circle cx="80" cy="80" r="28"/><circle cx="150" cy="48" r="28"/><circle cx="220" cy="80" r="28"/><path d="M107 68 L123 60 M177 60 L193 68"/><text x="80" y="84">idea</text><text x="150" y="52">regla</text><text x="220" y="84">paso</text></>;
+    drawing = <><circle cx="80" cy="80" r="28"/><circle cx="150" cy="48" r="28"/><circle cx="220" cy="80" r="28"/><path d="M107 68 L123 60 M177 60 L193 68"/><text x="80" y="84">idea</text><text x="150" y="52">{language === 'en' ? 'rule' : 'regla'}</text><text x="220" y="84">{language === 'en' ? 'step' : 'paso'}</text></>;
   }
 
-  const caption = language === 'en' && visual.captionEn ? visual.captionEn : translateLearningText(visual.caption, language);
+  const caption = language === 'en' ? visual.captionEn : visual.caption;
   return <figure className={`section-test-diagram diagram-${type}`} aria-label={`${language === 'en' ? 'Concept diagram' : 'Diagrama conceptual'}: ${caption}`}>
     <svg viewBox="0 0 300 155" role="img" aria-hidden="true">{drawing}</svg>
     <figcaption>{caption}</figcaption>
@@ -199,10 +223,9 @@ export default function SectionTestModal({ algorithm, externalViolation, onClose
 
   const question = test.questions[questionIndex];
   const selectedChoice = question ? answers[question.id] : null;
-  const lt = value => translateLearningText(value, language);
-  const localizedPrompt = item => language === 'en' && item.promptEn ? item.promptEn : lt(item.prompt);
-  const localizedExplanation = item => language === 'en' && item.explanationEn ? item.explanationEn : lt(item.explanation);
-  const localizedChoice = choice => language === 'en' && choice.labelEn ? choice.labelEn : lt(choice.label);
+  const localizedPrompt = item => language === 'en' ? item.promptEn : item.prompt;
+  const localizedExplanation = item => language === 'en' ? item.explanationEn : item.explanation;
+  const localizedChoice = choice => language === 'en' ? choice.labelEn : choice.label;
   const answerReview = result ? test.questions.map((item, index) => {
     const selected = item.choices.find(choice => choice.id === answers[item.id]);
     const correct = item.choices.find(choice => choice.correct);
@@ -266,7 +289,7 @@ export default function SectionTestModal({ algorithm, externalViolation, onClose
       {status === 'cancelled' && <div className="section-test-result cancelled">
         <AlertTriangle size={34}/><small>{c.annulled}</small>
         <h2 id="section-test-title">{c.cancelled}</h2>
-        <p>{lt(violationLabels[violation] ?? c.detected)}</p>
+        <p>{violationLabels[language][violation] ?? c.detected}</p>
         <span>{c.saved}</span>
         <button className="primary" onClick={onClose}>{c.understood}</button>
       </div>}

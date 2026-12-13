@@ -1,4 +1,6 @@
-import { algorithms } from '../data/algorithms.js';
+import { algorithms, algorithmsById } from '../data/algorithms.js';
+import { englishAlgorithmNames } from '../data/algorithmTranslations.js';
+import { translateOperationLabel } from '../data/operationLabels.js';
 import { DEFAULT_GRAPH_EDGES, executeOperation, getOperationDefinition, operationGroup } from './operations.js';
 
 const THEORY_TYPES = new Set(['theory', 'complexity', 'oop', 'foundation']);
@@ -71,7 +73,7 @@ function nextUniqueValue(values, direction = 1) {
   return candidate;
 }
 
-function makeChoices(correctValue, distractors, seed = 0, formatter = value => String(value)) {
+function makeChoices(correctValue, distractors, seed = 0, formatter = String, formatterEn = String) {
   const unique = [];
   for (const value of [correctValue, ...distractors]) {
     if (value === undefined || value === null) continue;
@@ -80,7 +82,7 @@ function makeChoices(correctValue, distractors, seed = 0, formatter = value => S
   }
   let offset = 1;
   while (unique.length < 3) {
-    const fallback = typeof correctValue === 'number' ? correctValue + offset : `Opción ${offset}`;
+    const fallback = typeof correctValue === 'number' ? correctValue + offset : String(offset);
     if (!unique.some(item => String(item) === String(fallback))) unique.push(fallback);
     offset += 1;
   }
@@ -89,6 +91,7 @@ function makeChoices(correctValue, distractors, seed = 0, formatter = value => S
   const options = ordered.map((value, index) => ({
     id: `option-${index}`,
     label: formatter(value),
+    labelEn: formatterEn(value),
     value,
   }));
   const correctChoiceId = options.find(option => String(option.value) === String(correctValue))?.id;
@@ -104,6 +107,9 @@ function createArrayChallenge(values, attempt) {
       question: 'Si eliminamos el elemento del inicio, ¿qué valor quedará en el índice 0?',
       hint: 'Al eliminar el inicio, todos los elementos restantes se desplazan una posición hacia la izquierda.',
       explanation: `${before[0]} sale del arreglo y ${correct}, que estaba en el índice 1, pasa al índice 0.`,
+      questionEn: 'If we remove the first element, which value will be at index 0?',
+      hintEn: 'Removing the first element shifts each remaining element one position to the left.',
+      explanationEn: `Removing ${before[0]} moves ${correct} from index 1 to index 0.`,
       action: { id: 'remove-start', fields: {} },
       expectedOutcome: { kind: 'first', value: correct },
       ...choices,
@@ -111,11 +117,14 @@ function createArrayChallenge(values, attempt) {
   }
   const value = nextUniqueValue(before);
   const index = before.length;
-  const choices = makeChoices(index, [Math.max(0, index - 1), index + 1], attempt + value, value => `Índice ${value}`);
+  const choices = makeChoices(index, [Math.max(0, index - 1), index + 1], attempt + value, value => `Índice ${value}`, value => `Index ${value}`);
   return {
     question: `El arreglo tiene ${before.length} elementos. Si agregamos ${value} al final, ¿en qué índice quedará?`,
     hint: 'Los índices empiezan en 0. El índice del nuevo elemento es igual al tamaño anterior del arreglo.',
     explanation: `Antes de insertar, el tamaño es ${before.length}; por eso ${value} ocupa el índice ${index}. El nuevo tamaño será ${before.length + 1}.`,
+    questionEn: `The array has ${before.length} ${before.length === 1 ? 'element' : 'elements'}. If we append ${value}, what will its index be?`,
+    hintEn: 'Indices start at 0, so the next available index equals the current length of the array.',
+    explanationEn: `The original length is ${before.length}, so ${value} goes at index ${index}. The new length is ${before.length + 1}.`,
     action: { id: 'add-end', fields: { value: String(value), index: '' } },
     expectedOutcome: { kind: 'indexOf', target: value, value: index },
     ...choices,
@@ -131,6 +140,9 @@ function createStackChallenge(values, attempt) {
       question: `Si ejecutamos Pop, ¿cuál será el nuevo tope después de retirar ${before.at(-1)}?`,
       hint: 'Una pila sigue la regla LIFO: el último elemento agregado es el primero que sale.',
       explanation: `${before.at(-1)} sale primero y el elemento que estaba justo debajo, ${correct}, se convierte en el nuevo tope.`,
+      questionEn: `After Pop removes ${before.at(-1)}, which value will be on top of the stack?`,
+      hintEn: 'A stack follows the LIFO rule: the last item pushed is the first one popped.',
+      explanationEn: `Pop removes ${before.at(-1)}, leaving the value just below it, ${correct}, on top.`,
       action: { id: 'pop', fields: {} },
       expectedOutcome: { kind: 'last', value: correct },
       ...choices,
@@ -142,6 +154,9 @@ function createStackChallenge(values, attempt) {
     question: `Si hacemos Push(${value}), ¿qué valor quedará en el tope de la pila?`,
     hint: 'Push siempre coloca el nuevo valor por encima del tope actual.',
     explanation: `Push agrega ${value} en la última posición y top avanza hasta ese elemento.`,
+    questionEn: `After Push(${value}), which value will be on top of the stack?`,
+    hintEn: 'Push places the new value on top of the stack.',
+    explanationEn: `Push increments top and stores ${value} at that index. The new top value is ${value}.`,
     action: { id: 'push', fields: { value: String(value) } },
     expectedOutcome: { kind: 'last', value },
     ...choices,
@@ -157,6 +172,9 @@ function createQueueChallenge(values, attempt) {
       question: `Si ejecutamos Dequeue y sale ${before[0]}, ¿qué valor se convertirá en el nuevo front?`,
       hint: 'Una cola sigue la regla FIFO: sale primero quien lleva más tiempo esperando.',
       explanation: `front avanza desde ${before[0]} hasta el siguiente nodo, que contiene ${correct}.`,
+      questionEn: `After Dequeue removes ${before[0]}, which value will be at the front of the queue?`,
+      hintEn: 'A queue follows the FIFO rule: the first item added is the first one removed.',
+      explanationEn: `The front pointer moves from the node containing ${before[0]} to the next node, which holds ${correct}.`,
       action: { id: 'dequeue', fields: {} },
       expectedOutcome: { kind: 'first', value: correct },
       ...choices,
@@ -167,7 +185,14 @@ function createQueueChallenge(values, attempt) {
   return {
     question: `Si hacemos Enqueue(${value}), ¿qué valor quedará señalado por rear?`,
     hint: 'Enqueue agrega el nuevo nodo al final; rear siempre apunta al último nodo.',
-    explanation: `${value} se enlaza después del antiguo final y rear avanza hasta el nodo nuevo.`,
+    explanation: before.length
+      ? `${value} se enlaza después del antiguo final y rear avanza hasta el nodo nuevo.`
+      : `La cola estaba vacía, así que front y rear apuntan al nodo que contiene ${value}.`,
+    questionEn: `After Enqueue(${value}), which value will be at the rear of the queue?`,
+    hintEn: 'Enqueue adds a node at the end of the queue. The rear pointer always points to the last node.',
+    explanationEn: before.length
+      ? `Enqueue links ${value} after the last node and moves the rear pointer to the new node.`
+      : `The queue was empty, so both front and rear now point to the node containing ${value}.`,
     action: { id: 'enqueue', fields: { value: String(value) } },
     expectedOutcome: { kind: 'last', value },
     ...choices,
@@ -195,11 +220,15 @@ function treeFallbackChallenge(algorithmId, values, attempt) {
     .filter(item => present(item.value));
   const target = populated.sort((first, second) => second.index - first.index)[0]?.value ?? values[0] ?? 0;
   const { comparisons } = findTreePosition(values, target);
-  const choices = makeChoices(comparisons, [Math.max(1, comparisons - 1), comparisons + 1], attempt + comparisons, value => `${value} comparaciones`);
+  const choices = makeChoices(comparisons, [Math.max(1, comparisons - 1), comparisons + 1], attempt + comparisons,
+    value => `${value} comparaciones`, value => `${value} ${value === 1 ? 'comparison' : 'comparisons'}`);
   return {
     question: `Al buscar ${target}, ¿cuántos nodos se compararán antes de encontrarlo?`,
     hint: 'Cuenta la raíz y cada nodo del camino elegido por las comparaciones menor/mayor.',
     explanation: `La búsqueda llega hasta ${target} después de ${comparisons} comparaciones.`,
+    questionEn: `How many nodes will the search compare with ${target}, including the matching node?`,
+    hintEn: 'Count the root and each node on the search path, including the node where the search ends.',
+    explanationEn: `The search finds ${target} after ${comparisons} ${comparisons === 1 ? 'comparison' : 'comparisons'}.`,
     action: { id: 'find', fields: { value: String(target) } },
     expectedOutcome: { kind: 'unchanged', values: [...values] },
     ...choices,
@@ -215,6 +244,9 @@ function createBstChallenge(values, attempt) {
       question: `El Binary Search Tree está vacío. Si insertamos ${value}, ¿qué nodo será la raíz?`,
       hint: 'Cuando root es null, el primer nodo insertado se convierte directamente en la raíz.',
       explanation: `${value} es el primer valor y ocupa la raíz porque todavía no existen nodos para comparar.`,
+      questionEn: `If we insert ${value} into an empty binary search tree, which value will be at the root?`,
+      hintEn: 'When the root is null, the first node inserted becomes the root.',
+      explanationEn: `${value} becomes the root because the tree has no other nodes.`,
       action: { id: 'tree-add', fields: { value: String(value) } },
       expectedOutcome: { kind: 'root', value },
       ...choices,
@@ -231,14 +263,21 @@ function createBstChallenge(values, attempt) {
   const parent = values[parentIndex];
   const side = position === parentIndex * 2 + 1 ? 'izquierdo' : 'derecho';
   const correct = `${side} de ${parent}`;
+  const childEn = side === 'izquierdo' ? 'Left' : 'Right';
+  const otherChildEn = side === 'izquierdo' ? 'Right' : 'Left';
   const choices = makeChoices(correct, [
     `${side === 'izquierdo' ? 'derecho' : 'izquierdo'} de ${parent}`,
     `raíz del árbol`,
-  ], attempt + candidate);
+  ], attempt + candidate, String, choice => choice === 'raíz del árbol'
+    ? 'Root of the tree'
+    : `${choice === correct ? childEn : otherChildEn} child of ${parent}`);
   return {
     question: `¿Dónde se insertará ${candidate} al seguir las comparaciones del Binary Search Tree?`,
     hint: `Comienza en ${values[0]}. Si ${candidate} es menor avanza a la izquierda; si es mayor, a la derecha.`,
     explanation: `${candidate} sigue el orden del BST hasta una referencia null y queda como hijo ${correct}.`,
+    questionEn: `Where will ${candidate} be inserted in this binary search tree?`,
+    hintEn: `Start at ${values[0]}. At each node, go left if ${candidate} is smaller or right if it is larger.`,
+    explanationEn: `The search for ${candidate} reaches a null link, so the new node becomes the ${childEn.toLowerCase()} child of ${parent}.`,
     action: { id: 'tree-add', fields: { value: String(candidate) } },
     expectedOutcome: { kind: 'treeIndex', target: candidate, value: position },
     ...choices,
@@ -354,6 +393,9 @@ function createAvlChallenge(values, attempt) {
       question: `Al insertar ${value}, el AVL necesita una rotación ${result.rotations.join(' + ')}. ¿Cuál será la nueva raíz?`,
       hint: 'Una rotación mueve hacia arriba el nodo central para recuperar una diferencia de alturas de −1, 0 o 1.',
       explanation: `La inserción desequilibra el árbol y la rotación ${result.rotations.join(' + ')} deja a ${result.root} como raíz balanceada.`,
+      questionEn: `Inserting ${value} requires an ${result.rotations.join(' + ')} rotation. Which value will be at the root of the AVL tree afterward?`,
+      hintEn: 'A rotation moves the middle key up to restore a balance factor of −1, 0 or 1.',
+      explanationEn: `Inserting ${value} unbalances the tree. After the ${result.rotations.join(' + ')} rotation, the root is ${result.root}.`,
       action: { id: 'tree-add', fields: { value: String(value) } },
       expectedOutcome: { kind: 'root', value: result.root },
       ...choices,
@@ -363,11 +405,17 @@ function createAvlChallenge(values, attempt) {
   const balanceLabel = balance => balance === 0
     ? '0 · alturas iguales'
     : balance > 0 ? `${balance} · más alto a la izquierda` : `${balance} · más alto a la derecha`;
-  const choices = makeChoices(result.balance, [result.balance === 0 ? 1 : 0, result.balance === -1 ? 1 : -1], attempt + value, balanceLabel);
+  const balanceLabelEn = balance => balance === 0
+    ? '0 · equal heights'
+    : balance > 0 ? `${balance} · taller on the left` : `${balance} · taller on the right`;
+  const choices = makeChoices(result.balance, [result.balance === 0 ? 1 : 0, result.balance === -1 ? 1 : -1], attempt + value, balanceLabel, balanceLabelEn);
   return {
     question: `Después de insertar ${value}, ¿qué factor de balance tendrá la raíz ${result.root}?`,
     hint: 'Factor de balance = altura del subárbol izquierdo − altura del subárbol derecho.',
     explanation: `Tras insertar ${value}, las alturas de la raíz ${result.root} producen un factor ${result.balance}. Como está entre −1 y 1, no necesita rotación.`,
+    questionEn: `After inserting ${value}, what will the balance factor of the root (${result.root}) be?`,
+    hintEn: 'Balance factor = height of the left subtree − height of the right subtree.',
+    explanationEn: `After inserting ${value}, the balance factor at ${result.root} is ${result.balance}. It is between −1 and 1, so no rotation is needed.`,
     action: { id: 'tree-add', fields: { value: String(value) } },
     expectedOutcome: { kind: 'rootBalance', value: result.balance },
     ...choices,
@@ -425,17 +473,17 @@ function genericFields(actionId, algorithm, values, attempt) {
   return fields;
 }
 
-function itemLabel(algorithm) {
+function itemLabels(algorithm) {
   const group = operationGroup(algorithm);
-  if (group === 'matrix') return 'celdas';
-  if (group === 'sparseMatrix') return 'celdas no nulas';
-  if (group === 'graph' || group === 'shortestPath') return 'vértices';
-  if (['tree', 'threadedTree', 'heap', 'btree', 'spatial', 'ast'].includes(group)) return 'posiciones del árbol';
-  if (group === 'polynomial') return 'términos almacenados';
-  if (group === 'bloom') return 'bits visibles';
-  if (group === 'sudoku') return 'celdas del tablero';
-  if (group === 'maze') return 'celdas del laberinto';
-  return 'datos visibles';
+  if (group === 'matrix') return ['celdas', 'cells', 'cell'];
+  if (group === 'sparseMatrix') return ['celdas no nulas', 'nonzero cells', 'nonzero cell'];
+  if (group === 'graph' || group === 'shortestPath') return ['vértices', 'vertices', 'vertex'];
+  if (['tree', 'threadedTree', 'heap', 'btree', 'spatial', 'ast'].includes(group)) return ['posiciones del árbol', 'occupied tree positions', 'occupied tree position'];
+  if (group === 'polynomial') return ['términos almacenados', 'stored terms', 'stored term'];
+  if (group === 'bloom') return ['bits visibles', 'visible bits', 'visible bit'];
+  if (group === 'sudoku') return ['celdas del tablero', 'board cells', 'board cell'];
+  if (group === 'maze') return ['celdas del laberinto', 'maze cells', 'maze cell'];
+  return ['datos visibles', 'visible items', 'visible item'];
 }
 
 function createGenericChallenge(algorithm, values, attempt) {
@@ -460,15 +508,22 @@ function createGenericChallenge(algorithm, values, attempt) {
 
     const count = result.values.filter(present).length;
     const beforeCount = values.filter(present).length;
-    const noun = itemLabel(algorithm);
-    const choices = makeChoices(count, [Math.max(0, count - 1), count + 1], attempt + count, value => `${value} ${noun}`);
+    const [noun, pluralEn, singularEn] = itemLabels(algorithm);
+    const actionEn = translateOperationLabel(action.label, 'en');
+    const choices = makeChoices(count, [Math.max(0, count - 1), count + 1], attempt + count,
+      value => `${value} ${noun}`, value => `${value} ${value === 1 ? singularEn : pluralEn}`);
     const change = count === beforeCount
       ? `La cantidad se mantiene en ${count}`
       : `La cantidad cambia de ${beforeCount} a ${count}`;
     return {
-      question: `Después de ejecutar «${action.label}», ¿cuántos ${noun} tendrá ${algorithm.name}?`,
+      question: `Después de ejecutar «${action.label}», ¿qué cantidad de ${noun} tendrá ${algorithmsById.get(algorithm.id)?.name ?? algorithm.name}?`,
       hint: `Sigue la operación «${action.label}» paso a paso y cuenta solamente los datos que permanecen almacenados al terminar.`,
       explanation: `${change}. ${result.message}`,
+      questionEn: `${englishAlgorithmNames[algorithm.id]}: how many ${pluralEn} will there be after “${actionEn}”?`,
+      hintEn: `Follow “${actionEn}” step by step. Count only the ${pluralEn} in the final state.`,
+      explanationEn: count === beforeCount
+        ? `“${actionEn}” leaves the count unchanged. There ${count === 1 ? 'is' : 'are'} still ${count} ${count === 1 ? singularEn : pluralEn}.`
+        : `“${actionEn}” ${count > beforeCount ? 'increases' : 'decreases'} the number of ${pluralEn} from ${beforeCount} to ${count}.`,
       action: { id: action.id, fields },
       expectedOutcome: { kind: 'length', value: count },
       ...choices,
