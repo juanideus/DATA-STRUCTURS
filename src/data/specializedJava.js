@@ -95,7 +95,7 @@ int size = 0;`;
   return operations[actionId] ? wrap('SkipList', fields, operations[actionId], helpers) : null;
 }
 
-function openHashJava(actionId, initialValues, previousSlots) {
+function openHashJava(actionId, initialValues, previousSlots, language) {
   const slots = hashExampleSlots(initialValues, previousSlots);
   const initialize = slots.flatMap((slot, index) => {
     if (slot.state === 'deleted') return [`    states[${index}] = 2;`];
@@ -105,7 +105,7 @@ function openHashJava(actionId, initialValues, previousSlots) {
   });
   const fields = `String[] keys = new String[12];
 String[] values = new String[12];
-byte[] states = new byte[12]; // 0: vacía, 1: ocupada, 2: eliminada
+byte[] states = new byte[12]; // ${language === 'en' ? '0: empty, 1: occupied, 2: deleted' : '0: vacía, 1: ocupada, 2: eliminada'}
 int size = 0;
 OpenAddressingTable() {
 ${initialize.join('\n')}
@@ -347,10 +347,10 @@ int hash(String word, int seed) {
   return operations[actionId] ? wrap('BloomFilter', fields, operations[actionId]) : null;
 }
 
-export function getSpecializedJava(algorithmId, actionId, initialValues = [], previousSlots = null) {
+export function getSpecializedJava(algorithmId, actionId, initialValues = [], previousSlots = null, language = 'es') {
   if (algorithmId === 'skip-list') return skipListJava(actionId);
   if (algorithmId === 'hash-chaining') return chainingJava(actionId, initialValues);
-  if (['hash-table', 'hash-open'].includes(algorithmId)) return openHashJava(actionId, initialValues, previousSlots);
+  if (['hash-table', 'hash-open'].includes(algorithmId)) return openHashJava(actionId, initialValues, previousSlots, language);
   if (algorithmId === 'lru-cache') return lruJava(actionId);
   if (algorithmId === 'bloom-filter') return bloomJava(actionId, initialValues);
   return null;

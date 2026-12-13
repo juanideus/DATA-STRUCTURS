@@ -6,7 +6,7 @@ import {
   normalizeChallengeProgress,
   recordChallengeAttempt,
 } from '../logic/challenges.js';
-import { translateLearningText, useLanguage } from '../i18n.jsx';
+import { useLanguage } from '../i18n.jsx';
 
 const STORAGE_KEY = 'dsa-challenge-progress-v1';
 
@@ -63,13 +63,15 @@ export default function ChallengePanel({ algorithm, values, playing, scenarioKey
   const topicProgress = progress.byAlgorithm[algorithm.id] ?? { attempts: 0, correct: 0 };
   const successRate = progress.attempts ? Math.round(progress.correct / progress.attempts * 100) : 0;
   const selectedIsCorrect = selectedChoice === challenge.correctChoiceId;
-  const lt = value => translateLearningText(value, language);
-  const copy = language === 'en' ? {
-    mode:'Challenge mode', title:'Predict before running', correct:'correct', attempts:'attempts', answers:'Possible answers', shown:'Hint shown', hint:'I need a hint',
-    topic:'Topic', in:'in', good:'Great prediction!', retry:'Not yet — let’s review the idea', started:'Animation started', verify:'Check with the animation', another:'Another challenge',
+  const english = language === 'en';
+  const copy = english ? {
+    mode:'Challenge mode', title:'Predict before running', answers:'Possible answers', shown:'Hint shown', hint:'I need a hint',
+    score: ({ correct, attempts }) => `${correct} correct in ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`,
+    topic:'Topic', good:'Great prediction!', retry:'Not yet — let’s review the idea', started:'Animation started', verify:'Check with the animation', another:'Another challenge',
   } : {
-    mode:'Modo desafío', title:'Predice antes de ejecutar', correct:'aciertos', attempts:'intentos', answers:'Posibles respuestas', shown:'Pista mostrada', hint:'Necesito una pista',
-    topic:'Tema', in:'en', good:'¡Buena predicción!', retry:'Todavía no, revisemos la idea', started:'Animación iniciada', verify:'Comprobar con la animación', another:'Otro desafío',
+    mode:'Modo desafío', title:'Predice antes de ejecutar', answers:'Posibles respuestas', shown:'Pista mostrada', hint:'Necesito una pista',
+    score: ({ correct, attempts }) => `${correct} ${correct === 1 ? 'acierto' : 'aciertos'} en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}`,
+    topic:'Tema', good:'¡Buena predicción!', retry:'Todavía no, revisemos la idea', started:'Animación iniciada', verify:'Comprobar con la animación', another:'Otro desafío',
   };
 
   const answer = choiceId => {
@@ -93,13 +95,13 @@ export default function ChallengePanel({ algorithm, values, playing, scenarioKey
         <span><Brain size={18}/></span>
         <div><small>{copy.mode}</small><h3 id="challenge-title">{copy.title}</h3></div>
       </div>
-      <div className="challenge-progress" aria-label={`${progress.correct} ${copy.correct} ${copy.in} ${progress.attempts} ${copy.attempts}`}>
+      <div className="challenge-progress" aria-label={copy.score(progress)}>
         <Trophy size={15}/><strong>{progress.correct}/{progress.attempts}</strong><span>{successRate}%</span>
       </div>
     </header>
 
     <div className="challenge-question">
-      <Target size={17}/><p>{lt(challenge.question)}</p>
+      <Target size={17}/><p>{english ? challenge.questionEn : challenge.question}</p>
     </div>
 
     <div className="challenge-options" role="group" aria-label={copy.answers}>
@@ -117,7 +119,7 @@ export default function ChallengePanel({ algorithm, values, playing, scenarioKey
           disabled={answered}
           onClick={() => answer(option.id)}
         >
-          <span>{lt(option.label)}</span>
+          <span>{english ? option.labelEn : option.label}</span>
           {answered && isCorrect && <CheckCircle2 size={16}/>}
           {answered && isSelected && !isCorrect && <XCircle size={16}/>}
         </button>;
@@ -128,14 +130,14 @@ export default function ChallengePanel({ algorithm, values, playing, scenarioKey
       <button type="button" className="challenge-hint-button" onClick={() => setUsedHint(true)} disabled={usedHint}>
         <Lightbulb size={15}/>{usedHint ? copy.shown : copy.hint}
       </button>
-      <span>{copy.topic}: {topicProgress.correct} {copy.correct} {copy.in} {topicProgress.attempts} {copy.attempts}</span>
+      <span>{copy.topic}: {copy.score(topicProgress)}</span>
     </div>}
 
-    {usedHint && !answered && <p className="challenge-hint" role="status"><Lightbulb size={15}/>{lt(challenge.hint)}</p>}
+    {usedHint && !answered && <p className="challenge-hint" role="status"><Lightbulb size={15}/>{english ? challenge.hintEn : challenge.hint}</p>}
 
     {answered && <div className={`challenge-feedback ${selectedIsCorrect ? 'success' : 'error'}`} role="status" aria-live="polite">
       {selectedIsCorrect ? <CheckCircle2 size={19}/> : <XCircle size={19}/>}
-      <div><strong>{selectedIsCorrect ? copy.good : copy.retry}</strong><p>{lt(challenge.explanation)}</p></div>
+      <div><strong>{selectedIsCorrect ? copy.good : copy.retry}</strong><p>{english ? challenge.explanationEn : challenge.explanation}</p></div>
     </div>}
 
     {answered && <div className="challenge-actions">

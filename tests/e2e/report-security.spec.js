@@ -263,7 +263,7 @@ test('removed widgets ignore late callbacks and a reset failure is recoverable i
   expect(counters.pageErrors).toEqual([]);
 });
 
-async function openReportFixture(page, { failFirst = false, language = 'es' } = {}) {
+async function openReportFixture(page, { failFirst = false, language = 'es', rateLimited = false } = {}) {
   const counters = { downloads: 0, health: 0, reports: [], unexpectedRequests: [], pageErrors: [] };
   const assets = await reportFixtureAssets();
   page.on('pageerror', error => counters.pageErrors.push(error.message));
@@ -293,6 +293,7 @@ async function openReportFixture(page, { failFirst = false, language = 'es' } = 
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       if (request.method() === 'POST') {
         counters.reports.push(request.postDataJSON());
+        if (rateLimited) return route.fulfill({ status: 429, headers, json: { message: 'Se enviaron demasiados reportes. Inténtalo más tarde.' } });
         return route.fulfill({ status: 201, headers, contentType: 'application/json', body: '{"message":"Mock report received"}' });
       }
     }
@@ -343,6 +344,17 @@ for (const language of ['es', 'en']) {
     expect(counters.pageErrors).toEqual([]);
   });
 }
+
+test('the English form localizes a Spanish server error without discarding the draft', async ({ page }) => {
+  const counters = await openReportFixture(page, { language: 'en', rateLimited: true });
+  await fillReport(page, 'en');
+  await page.getByRole('button', { name: 'Complete mock verification', exact: true }).click();
+  await page.getByRole('button', { name: 'Send report', exact: true }).click();
+  await expect(page.locator('.bug-copy-status')).toHaveText('Too many reports have been sent. Please try again later.');
+  await expect(page.getByRole('textbox', { name: /^Short summary/ })).toHaveValue('Prueba de privacidad del reporte');
+  expect(counters.reports).toHaveLength(1);
+  expect(counters.unexpectedRequests).toEqual([]);
+});
 
 test('the real report form sends validated fields without diagnostic query or fragment', async ({ page }) => {
   const counters = await openReportFixture(page, { language: 'en' });

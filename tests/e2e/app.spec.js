@@ -2416,6 +2416,72 @@ test('el menú móvil encierra el foco y vuelve al botón que lo abrió', async 
   await expect(menuButton).toBeFocused();
 });
 
+test('Stack muestra las diez preguntas, alternativas y la revisión completa en inglés', async ({ page }) => {
+  const { questions } = createSectionTest(algorithms.find(item => item.id === 'pila'));
+  await page.goto('/en/pila');
+  await page.getByRole('button', { name: 'Take test' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Test: Stack' });
+  await dialog.getByRole('button', { name: 'Start test' }).click();
+  await expect(dialog.locator('figcaption')).toHaveText('The most recently added item is on top');
+  const expectedAnswers = [];
+  for (const [index, question] of questions.entries()) {
+    await expect(dialog.locator('legend')).toHaveText(question.promptEn);
+    await expect(dialog.locator('fieldset label')).toHaveText(question.choices.map(choice => choice.labelEn));
+    if (question.id === 'code') await expect(dialog).toContainText('push(x): data.append(x)');
+    const choiceIndex = question.choices.findIndex(choice => choice.correct === (index % 2 === 0));
+    expectedAnswers.push(question.choices[choiceIndex].labelEn);
+    await dialog.getByRole('radio').nth(choiceIndex).check();
+    await dialog.getByRole('button', { name: index === 9 ? 'Submit test' : 'Next question' }).click();
+  }
+  const review = dialog.locator('.section-test-review');
+  await expect(dialog).toContainText('5/10 · 50%');
+  await expect(review.locator('h4')).toHaveText(questions.map(question => question.promptEn));
+  await expect(review.locator('.selected-answer dd')).toHaveText(expectedAnswers);
+  await expect(review.locator('.correct-answer dd')).toHaveText(questions.filter((_, i) => i % 2 === 1)
+    .map(question => question.choices.find(choice => choice.correct).labelEn));
+  await expect(review.locator('.section-test-review-explanation p')).toHaveText(questions.map(question => question.explanationEn));
+  await expect(review).toContainText('Think of a stack of plates.');
+  await expect(review).not.toContainText(/pila|arriba|actúan|addsr|indexs|constbefore/i);
+});
+
+test('Stack mantiene legible el diagrama y explica la cancelación en inglés', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dsa-accessibility-preferences-v1', JSON.stringify({ darkMode: true })));
+  await page.goto('/en/pila');
+  await page.getByRole('button', { name: 'Take test' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Test: Stack' });
+  await dialog.getByRole('button', { name: 'Start test' }).click();
+  await expect(dialog.getByRole('figure', { name: 'Concept diagram: The most recently added item is on top' })).toBeVisible();
+  await expect(dialog.locator('.diagram-stack rect').first()).toHaveCSS('fill', 'rgb(44, 61, 80)');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(dialog).toContainText('You switched tabs or hid DSA Lab.');
+  await expect(dialog).toContainText('you cannot retake this test for 45 minutes');
+});
+
+test('los retos de Stack conservan la respuesta y la pista al cambiar de idioma', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.startsWith('mobile'), 'El cambio de idioma se prueba con el menú lateral abierto.');
+  await page.goto('/en/pila');
+  await page.getByRole('button', { name: 'Challenge mode', exact: true }).click();
+  const challenge = page.locator('.challenge-panel');
+  await expect(challenge).toContainText('After Pop removes 16, which value will be on top of the stack?');
+  await challenge.getByRole('button', { name: 'I need a hint' }).click();
+  await expect(challenge.locator('.challenge-hint')).toContainText('the last item pushed is the first one popped');
+  await page.getByRole('button', { name: 'ES', exact: true }).click();
+  await expect(challenge.locator('.challenge-hint')).toContainText('Una pila sigue la regla LIFO');
+  await challenge.getByRole('button', { name: '8', exact: true }).click();
+  await expect(challenge).toContainText('¡Buena predicción!');
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(challenge).toContainText('Great prediction!');
+  await expect(challenge).toContainText('Pop removes 16, leaving the value just below it, 8, on top.');
+  await expect(challenge.locator('.challenge-progress')).toContainText('1/1');
+  await challenge.getByRole('button', { name: 'Another challenge' }).click();
+  await expect(challenge.locator('.challenge-question')).toContainText('After Push(');
+  await challenge.getByRole('button', { name: 'I need a hint' }).click();
+  await expect(challenge.locator('.challenge-hint')).toHaveText('Push places the new value on top of the stack.');
+});
+
 test('permite completar una prueba conceptual de diez preguntas por sección', async ({ page }) => {
   const arrayTest = createSectionTest(algorithms.find(algorithm => algorithm.id === 'array'));
   await page.goto('/array');

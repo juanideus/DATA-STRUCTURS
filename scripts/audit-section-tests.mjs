@@ -1,14 +1,27 @@
 import { algorithms } from '../src/data/algorithms.js';
 import { createSectionTest, gradeSectionTest } from '../src/logic/sectionTests.js';
+import { englishAlgorithmNames, englishAlgorithmDescriptions } from '../src/data/algorithmTranslations.js';
+import { translateComplexity } from '../src/data/complexityTranslations.js';
+import { englishTestCode } from '../src/data/sectionTestEnglish.js';
 
 const failures = [];
 let questionCount = 0;
 const questionCombinations = new Set();
 const visualTypes = new Set();
 const forbiddenInterfaceTerms = /DSA Lab|panel|página|sección|laboratorio|visualizador|ficha|catálogo/i;
+const untranslated = /[¿¡áéíóúñ]|\b(?:el|la|los|las|del|para|una|cada|que|pila|cola|tope|regla|paso|arriba|propiedad|datos|undefined|Alternativa|indexs|constbefore|addsr)\b/iu;
 
 for (const algorithm of algorithms) {
   const sectionTest = createSectionTest(algorithm);
+  const englishTest = createSectionTest({
+    ...algorithm, name: englishAlgorithmNames[algorithm.id],
+    description: englishAlgorithmDescriptions[algorithm.id],
+    complexity: translateComplexity(algorithm.complexity),
+  });
+  if (JSON.stringify(englishTest.questions) !== JSON.stringify(sectionTest.questions)) {
+    failures.push(`${algorithm.id}: el idioma de entrada modifica las preguntas o sus respuestas.`);
+  }
+  if (!englishTestCode[algorithm.id]) failures.push(`${algorithm.id}: falta el pseudocódigo de evaluación en inglés.`);
   questionCount += sectionTest.questions.length;
   questionCombinations.add(sectionTest.questions.map(question => question.id).join('|'));
   const visualQuestions = sectionTest.questions.filter(question => question.visual);
@@ -27,12 +40,6 @@ for (const algorithm of algorithms) {
     for (const id of expected) {
       if (!sectionTest.questions.some(question => question.id === id)) failures.push(`${algorithm.id}: falta el concepto ${id}.`);
     }
-    for (const question of sectionTest.questions) {
-      if (!question.promptEn || !question.explanationEn || question.choices.some(choice => !choice.labelEn)) {
-        failures.push(`${algorithm.id}/${question.id}: falta traducción inglesa explícita.`);
-      }
-    }
-    if (!visualQuestions[0]?.visual.captionEn) failures.push(`${algorithm.id}: falta el título inglés del diagrama.`);
   }
 
   if (algorithm.id === 'complejidad-algoritmica') {
@@ -47,6 +54,22 @@ for (const algorithm of algorithms) {
   }
 
   for (const question of sectionTest.questions) {
+    const labels = question.choices.map(choice => choice.labelEn);
+    const english = [question.promptEn, question.explanationEn, ...labels];
+    if (question.visual) english.push(question.visual.captionEn);
+    for (const text of english) {
+      if (!text?.trim() || untranslated.test(text)) {
+        failures.push(`${algorithm.id}/${question.id}: traducción inglesa incompleta: ${text}`);
+      }
+    }
+    if (new Set(labels).size !== labels.length || new Set(question.choices.map(choice => choice.label)).size !== labels.length) {
+      failures.push(`${algorithm.id}/${question.id}: hay opciones repetidas.`);
+    }
+    for (const { label, labelEn } of question.choices) {
+      if (/^Alternativa \d+$/.test(label) || [label, labelEn].some(text => text?.split('(').length !== text?.split(')').length)) {
+        failures.push(`${algorithm.id}/${question.id}: opción de relleno o fórmula incompleta: ${label} / ${labelEn}`);
+      }
+    }
     if (question.choices.length < 3) failures.push(`${algorithm.id}/${question.id}: tiene menos de 3 alternativas.`);
     if (question.choices.filter(choice => choice.correct).length !== 1) {
       failures.push(`${algorithm.id}/${question.id}: debe tener exactamente una respuesta correcta.`);

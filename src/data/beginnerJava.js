@@ -508,14 +508,14 @@ const special = {
   'quick-sort:sort': `void sort() {
     quickSort(0, size - 1);
 }`,
-  'dijkstra:shortest-path': `int[] dijkstra(int[] map, int rows, int columns,
+  'dijkstra:shortest-path': language => `int[] dijkstra(int[] map, int rows, int columns,
                        int start, int goal) {
     int total = rows * columns;
     int[] distance = new int[total];
     int[] previous = new int[total];
     boolean[] visited = new boolean[total];
     for (int i = 0; i < total; i++) {
-        distance[i] = 999999; // infinito
+        distance[i] = 999999; // ${language === 'en' ? 'infinity' : 'infinito'}
         previous[i] = -1;
     }
     distance[start] = 0;
@@ -575,11 +575,11 @@ int[] reconstructPath(int[] previous, int start, int goal) {
     }
     return path;
 }`,
-  'a-star:shortest-path': `int[] aStar(int[] map, int rows, int columns,
+  'a-star:shortest-path': language => `int[] aStar(int[] map, int rows, int columns,
                     int start, int goal) {
     int total = rows * columns, minCost = minimumStepCost(map);
-    int[] g = new int[total];       // costo recorrido
-    int[] f = new int[total];       // g + heurística
+    int[] g = new int[total];       // ${language === 'en' ? 'cost so far' : 'costo recorrido'}
+    int[] f = new int[total];       // g + ${language === 'en' ? 'heuristic' : 'heurística'}
     int[] previous = new int[total];
     boolean[] open = new boolean[total];
     boolean[] closed = new boolean[total];
@@ -620,7 +620,7 @@ int[] reconstructPath(int[] previous, int start, int goal) {
             }
         }
     }
-    return new int[0]; // no existe una ruta
+    return new int[0]; // ${language === 'en' ? 'no path exists' : 'no existe una ruta'}
 }
 
 boolean hasOpenCell(boolean[] open) {
@@ -1363,7 +1363,7 @@ export function completeJavaSnippet(source, contextId = '') {
   return completed;
 }
 
-export function getBeginnerJava(algorithm, actionId) {
+export function getBeginnerJava(algorithm, actionId, language = 'es') {
   const group = operationGroup(algorithm);
   let source;
   const sparseMatrixSource = algorithm.id === 'matriz-dispersa'
@@ -1373,8 +1373,8 @@ export function getBeginnerJava(algorithm, actionId) {
   const polynomialSource = sparseMatrixSource || denseMatrixSource ? null : algorithm.id === 'polinomios' ? getPolynomialJava(actionId) : null;
   const generalizedListSource = sparseMatrixSource || denseMatrixSource || polynomialSource ? null : algorithm.id === 'listas-generalizadas' ? getGeneralizedListJava(actionId) : null;
   const sortingSource = sparseMatrixSource || denseMatrixSource || polynomialSource || generalizedListSource ? null : getSortingJava(algorithm.id, actionId);
-  const fibonacciSource = algorithm.id === 'fibonacci-heap' ? getFibonacciHeapJava(actionId) : null;
-  const specializedSource = sparseMatrixSource || denseMatrixSource || polynomialSource || generalizedListSource || sortingSource ? null : getSpecializedJava(algorithm.id, actionId, algorithm.values, algorithm.hashTable);
+  const fibonacciSource = algorithm.id === 'fibonacci-heap' ? getFibonacciHeapJava(actionId, language) : null;
+  const specializedSource = sparseMatrixSource || denseMatrixSource || polynomialSource || generalizedListSource || sortingSource ? null : getSpecializedJava(algorithm.id, actionId, algorithm.values, algorithm.hashTable, language);
   const graphSource = sparseMatrixSource || denseMatrixSource || polynomialSource || generalizedListSource || sortingSource || specializedSource ? null : getGraphJava(algorithm.id, actionId);
   const astSource = sparseMatrixSource || denseMatrixSource || polynomialSource || generalizedListSource || graphSource ? null : algorithm.id === 'ast' ? getAstJava(actionId) : null;
   const linearSource = sparseMatrixSource || denseMatrixSource || polynomialSource || generalizedListSource || graphSource || astSource ? null : getLinearJava(algorithm.id, actionId);
@@ -1416,5 +1416,6 @@ export function getBeginnerJava(algorithm, actionId) {
     // Follow the visual steps.
 }`;
   }
+  if (typeof source === 'function') source = source(language);
   return seedCurrentExample(seedLinearExample(makeJavaStandalone(completeJavaSnippet(source, algorithm.id), algorithm.id, algorithm.values), algorithm), algorithm);
 }

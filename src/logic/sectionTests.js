@@ -1,4 +1,8 @@
 import { algorithms } from '../data/algorithms.js';
+import { englishAlgorithmDescriptions, englishAlgorithmNames } from '../data/algorithmTranslations.js';
+import { translateComplexity } from '../data/complexityTranslations.js';
+import { translateOperationLabel } from '../data/operationLabels.js';
+import { englishTestCode, englishTestProfile } from '../data/sectionTestEnglish.js';
 import { getOperationDefinition, operationGroup } from './operationMetadata.js';
 
 const TEST_LENGTH = 10;
@@ -50,14 +54,22 @@ const GROUP_PROFILES = {
 };
 
 const ID_PROFILES = {
+  'fibonacci-heap': {
+    visual: 'fibonacci-heap',
+    visualCaption: 'El mínimo se encuentra entre las raíces del bosque',
+    principle: 'agrupa árboles y aplaza la consolidación hasta extraer el mínimo',
+    invariant: 'cada padre tiene una clave menor o igual que la de sus hijos',
+    useCase: 'mantener una cola de prioridad con inserciones frecuentes y consolidación diferida',
+    analogy: 'varias filas con el menor de cada una al frente y el mínimo global señalado',
+  },
   'arbol-general': { visual: 'general-tree', visualCaption: 'Un nodo puede tener cualquier cantidad de hijos' },
   'arbol-nario': { visual: 'nary-tree', visualCaption: 'Cada nodo admite como máximo n hijos' },
   'arbol-binario': { visual: 'binary-tree', visualCaption: 'Cada nodo tiene como máximo dos hijos' },
   avl: { visual: 'avl', visualCaption: 'El factor de balance controla las alturas', principle: 'se rebalancea mediante rotaciones', invariant: 'el factor de balance de cada nodo está entre -1 y 1', useCase: 'búsquedas ordenadas con altura controlada', analogy: 'una balanza que se corrige al inclinarse' },
-  'red-black': { visual: 'red-black', visualCaption: 'Los colores imponen reglas de balance', principle: 'usa colores y rotaciones para limitar la altura', invariant: 'ningún nodo rojo tiene un hijo rojo', useCase: 'mapas y conjuntos ordenados', analogy: 'reglas de color que mantienen el camino equilibrado' },
+  'rojo-negro': { visual: 'red-black', visualCaption: 'Los colores imponen reglas de balance', principle: 'usa colores y rotaciones para limitar la altura', invariant: 'ningún nodo rojo tiene un hijo rojo', useCase: 'mapas y conjuntos ordenados', analogy: 'reglas de color que mantienen el camino equilibrado' },
   'splay-tree': { visual: 'splay', visualCaption: 'El nodo accedido sube hasta la raíz', principle: 'mueve a la raíz el nodo usado recientemente', invariant: 'cada acceso termina con una operación de splay', useCase: 'datos con accesos repetidos', analogy: 'dejar al frente lo que acabas de utilizar' },
   bst: { visual: 'bst', visualCaption: 'Menores a la izquierda y mayores a la derecha', principle: 'compara para avanzar a izquierda o derecha', invariant: 'menores a la izquierda y mayores a la derecha', useCase: 'mantener valores ordenados y buscables', analogy: 'un juego de adivinar menor o mayor' },
-  'prefix-tree': { principle: 'comparte caminos entre palabras con igual prefijo', invariant: 'la marca final identifica la palabra completa', useCase: 'autocompletado', analogy: 'rutas que comparten el comienzo' },
+  trie: { principle: 'comparte caminos entre palabras con igual prefijo', invariant: 'la marca final identifica la palabra completa', useCase: 'autocompletado', analogy: 'rutas que comparten el comienzo' },
   'suffix-tree': { principle: 'organiza sufijos de un texto', invariant: 'cada sufijo puede seguirse desde la raíz', useCase: 'buscar patrones dentro de textos', analogy: 'un índice de todas las terminaciones' },
   dijkstra: { principle: 'confirma primero el vértice de menor distancia', invariant: 'requiere pesos no negativos', useCase: 'rutas mínimas con costos conocidos', analogy: 'expandir primero el trayecto acumulado más barato' },
   'a-star': { principle: 'combina costo recorrido y estimación heurística', invariant: 'f(n) = g(n) + h(n)', useCase: 'encontrar rutas orientándose hacia una meta', analogy: 'caminar considerando distancia recorrida y cercanía estimada' },
@@ -77,7 +89,8 @@ const ID_PROFILES = {
 
 const hash = value => [...String(value)].reduce((total, character) => ((total * 31 + character.charCodeAt(0)) >>> 0), 17);
 const rotate = (values, seed) => { const offset = values.length ? hash(seed) % values.length : 0; return [...values.slice(offset), ...values.slice(0, offset)]; };
-const unique = values => [...new Set(values.filter(value => value !== undefined && value !== null && String(value).trim()))];
+const distinctFrom = (candidates, own) => candidates.filter(candidate =>
+  !own.some(item => item.label === candidate.label || item.labelEn === candidate.labelEn));
 
 function materialActionsFor(algorithm) {
   const group = operationGroup(algorithm);
@@ -87,23 +100,60 @@ function materialActionsFor(algorithm) {
   return actions;
 }
 
+const pair = (label, labelEn) => ({ label, labelEn });
+
 function materialActionLabel(action, algorithm) {
-  if (action.id === 'sort') return `Ordenar los elementos mediante ${algorithm.name}`;
-  if (action.id === 'shortest-path') return `Calcular una ruta de costo mínimo mediante ${algorithm.name}`;
-  if (action.id === 'solve') return `Resolver el problema respetando sus restricciones`;
-  if (action.id === 'step-solution') return `Explorar la solución paso a paso`;
-  return action.label;
+  const name = englishAlgorithmNames[algorithm.id];
+  if (action.id === 'sort') return pair(`Ordenar los elementos mediante ${algorithm.name}`, `Sort the items using ${name}`);
+  if (action.id === 'shortest-path') return pair(`Calcular una ruta de costo mínimo mediante ${algorithm.name}`, `Find a minimum-cost path using ${name}`);
+  if (action.id === 'solve') return pair('Resolver el problema respetando sus restricciones', 'Solve the problem subject to its constraints');
+  if (action.id === 'step-solution') return pair('Explorar la solución paso a paso', 'Explore the solution step by step');
+  return pair(action.label, translateOperationLabel(action.label, 'en'));
 }
 
+// Rotate both languages together so the selected answer and grade never depend on the locale.
 function choices(correct, distractors, seed) {
-  const values = unique([correct, ...distractors]).slice(0, 4);
-  let fallback = 1;
-  while (values.length < 3) { values.push(`Alternativa ${fallback}`); fallback += 1; }
-  return rotate(values, seed).map((label, index) => ({ id: `choice-${index}`, label: String(label), correct: String(label) === String(correct) }));
+  const options = [correct];
+  for (const candidate of distractors) {
+    if (!options.some(item => item.label === candidate.label || item.labelEn === candidate.labelEn)) options.push(candidate);
+    if (options.length === 4) break;
+  }
+  return rotate(options, seed).map((option, index) => ({ ...option, id: `choice-${index}`, correct: option === correct }));
 }
 
-const profileFor = algorithm => ({ ...PROFILE_DEFAULT, ...(GROUP_PROFILES[operationGroup(algorithm)] ?? {}), ...(ID_PROFILES[algorithm.id] ?? {}) });
-const firstCodeLine = algorithm => algorithm.code.split('\n').map(line => line.trim()).find(Boolean) ?? algorithm.name;
+function conceptsFor(algorithm, complexity) {
+  if (algorithm.id === 'estructuras-de-datos') return [pair('Conceptos', 'Concepts'), pair('clasificación y elección', 'classification and selection')];
+  // A middle dot can also denote multiplication inside Big O notation.
+  const split = text => text.split(/\s+[·|]\s+(?![^()]*\))/);
+  const english = split(complexity.labelEn);
+  return split(complexity.label).map((part, i) => pair(part, english[i]));
+}
+
+function testTopic(algorithm) {
+  const group = operationGroup(algorithm);
+  const profile = { ...PROFILE_DEFAULT, ...GROUP_PROFILES[group], ...ID_PROFILES[algorithm.id] };
+  const english = englishTestProfile(group, algorithm.id);
+  const complexity = pair(algorithm.complexity, translateComplexity(algorithm.complexity));
+  return {
+    id: algorithm.id,
+    category: algorithm.category,
+    group,
+    name: pair(algorithm.name, englishAlgorithmNames[algorithm.id]),
+    description: pair(algorithm.description, englishAlgorithmDescriptions[algorithm.id]),
+    visual: { type: profile.visual, caption: profile.visualCaption, captionEn: english.visualCaption },
+    principle: pair(profile.principle, english.principle),
+    invariant: pair(profile.invariant, english.invariant),
+    useCase: pair(profile.useCase, english.useCase),
+    analogy: pair(profile.analogy, english.analogy),
+    code: pair(algorithm.code.trim().split('\n')[0].trim(), englishTestCode[algorithm.id]),
+    complexity,
+    concepts: conceptsFor(algorithm, complexity),
+    actions: THEORY_GROUPS.has(group) ? [] : materialActionsFor(algorithm).map(action => materialActionLabel(action, algorithm)),
+  };
+}
+
+// Use the canonical catalog even when the caller passes a localized algorithm.
+const topics = algorithms.map(testTopic);
 
 const COMPLEXITY_OPTIONS = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)'];
 
@@ -115,21 +165,20 @@ function complexityCodeQuestion(id, prompt, promptEn, code, correct, explanation
     code,
     explanation,
     explanationEn,
-    choices: choices(correct, COMPLEXITY_OPTIONS.filter(option => option !== correct), `complejidad-algoritmica-${id}`),
+    choices: choices(pair(correct, correct), COMPLEXITY_OPTIONS.map(option => pair(option, option)), `complejidad-algoritmica-${id}`),
   };
 }
 
-function complexityQuestionPool(algorithm) {
-  const profile = profileFor(algorithm);
+function complexityQuestionPool(topic) {
   return [
     {
       id: 'visual-recognition',
-      visual: { type: profile.visual, caption: profile.visualCaption },
+      visual: topic.visual,
       prompt: 'Observa el diagrama. ¿Qué tema representa mejor esta organización?',
-      promptEn: 'Look at the diagram. Which topic best represents these growth curves?',
+      promptEn: 'Look at the diagram. Which topic best describes these growth curves?',
       explanation: 'Las curvas muestran cómo crece el costo de un algoritmo al aumentar n.',
-      explanationEn: 'The curves show how an algorithm cost grows as n increases.',
-      choices: choices(algorithm.name, ['Programación Orientada a Objetos', 'Árbol binario', 'Tabla hash'], `${algorithm.id}-visual`),
+      explanationEn: 'The curves show how the cost of an algorithm grows as n increases.',
+      choices: choices(topic.name, ['programacion-orientada-objetos', 'arbol-binario', 'hash-table'].map(id => topics.find(item => item.id === id).name), `${topic.id}-visual`),
     },
     complexityCodeQuestion(
       'code-constant',
@@ -390,53 +439,153 @@ function threadedHeaderQuestions() {
   }));
 }
 
-function questionPool(algorithm) {
-  if (algorithm.id === 'arbol-enhebrado') return threadedHeaderQuestions();
-  if (algorithm.id === 'complejidad-algoritmica') return complexityQuestionPool(algorithm);
-  const group = operationGroup(algorithm);
-  const profile = profileFor(algorithm);
-  const others = algorithms.filter(item => item.id !== algorithm.id);
-  const peers = others.filter(item => item.category === algorithm.category);
-  const groupPeers = others.filter(item => operationGroup(item) === group);
-  const outsiders = others.filter(item => item.category !== algorithm.category);
-  const otherProfiles = others.map(profileFor);
-  const actions = THEORY_GROUPS.has(group) ? [] : materialActionsFor(algorithm);
-  const ownActionLabels = actions.map(action => materialActionLabel(action, algorithm));
-  const foreignActions = unique(outsiders.flatMap(item => materialActionsFor(item)
-    .map(action => materialActionLabel(action, item)))).filter(label => !ownActionLabels.includes(label));
-  const conceptParts = unique(algorithm.complexity.split(/·|\||,/).map(value => value.trim()));
-  const foreignConcepts = unique(others.flatMap(item => item.complexity.split(/·|\||,/).map(value => value.trim()))).filter(value => !conceptParts.includes(value));
-  const visualDistractors = peers.filter(item => profileFor(item).visual !== profile.visual).map(item => item.name);
-  const comparisonTarget = groupPeers.find(item => profileFor(item).principle !== profile.principle)
-    ?? peers.find(item => profileFor(item).principle !== profile.principle)
-    ?? others[0];
-  const comparisonProfile = profileFor(comparisonTarget);
+function questionPool(topic) {
+  if (topic.id === 'arbol-enhebrado') return threadedHeaderQuestions();
+  if (topic.id === 'complejidad-algoritmica') return complexityQuestionPool(topic);
+
+  const { id, name: { label: name, labelEn: nameEn }, visual, principle, invariant, useCase, analogy, description, complexity, concepts, code, actions } = topic;
+  const others = topics.filter(item => item.id !== id);
+  const peers = others.filter(item => item.category === topic.category);
+  const outsiders = others.filter(item => item.category !== topic.category);
+  const visualDistractors = peers.filter(item => item.visual.type !== visual.type);
+  const comparison = others.find(item => item.group === topic.group && item.principle.label !== principle.label)
+    ?? peers.find(item => item.principle.label !== principle.label)
+    ?? others.find(item => item.principle.label !== principle.label);
+  const foreignActions = distinctFrom(outsiders.flatMap(item => item.actions), actions);
+  const foreignConcepts = distinctFrom(others.flatMap(item => item.concepts), concepts);
   const pool = [
-    { id: 'visual-recognition', visual: { type: profile.visual, caption: profile.visualCaption }, prompt: 'Observa el diagrama. ¿Qué tema representa mejor esta organización?', explanation: `El diagrama representa ${algorithm.name}: ${profile.visualCaption.toLowerCase()}.`, choices: choices(algorithm.name, [...visualDistractors, ...outsiders.map(item => item.name)], `${algorithm.id}-visual`) },
-    { id: 'principle', prompt: `¿Cuál es la idea central de «${algorithm.name}»?`, explanation: `${algorithm.name} ${profile.principle}.`, choices: choices(profile.principle, otherProfiles.map(item => item.principle), `${algorithm.id}-principle`) },
-    { id: 'invariant', prompt: `Durante cualquier operación válida de «${algorithm.name}», ¿qué propiedad debe conservarse?`, explanation: `La propiedad esencial es que ${profile.invariant}.`, choices: choices(profile.invariant, otherProfiles.map(item => item.invariant), `${algorithm.id}-invariant`) },
-    { id: 'scenario', prompt: `¿Qué estructura o algoritmo elegirías para ${profile.useCase}?`, explanation: `${algorithm.name} está diseñado para ${profile.useCase}.`, choices: choices(algorithm.name, rotate(outsiders, algorithm.id).map(item => item.name), `${algorithm.id}-scenario`) },
-    { id: 'analogy', prompt: `¿Qué analogía ayuda a comprender «${algorithm.name}»?`, explanation: `Puede imaginarse como ${profile.analogy}.`, choices: choices(profile.analogy, otherProfiles.map(item => item.analogy), `${algorithm.id}-analogy`) },
-    { id: 'definition', prompt: `¿Qué estructura o algoritmo coincide con esta definición? «${algorithm.description}»`, explanation: `La definición corresponde a ${algorithm.name}.`, choices: choices(algorithm.name, rotate(others, `${algorithm.id}-definition`).map(item => item.name), `${algorithm.id}-definition`) },
-    { id: 'complexity', prompt: `¿Qué complejidad o conjunto de conceptos corresponde a «${algorithm.name}»?`, explanation: `Para ${algorithm.name}, la respuesta correcta es ${algorithm.complexity}.`, choices: choices(algorithm.complexity, others.map(item => item.complexity), `${algorithm.id}-complexity`) },
-    { id: 'code', prompt: `¿Qué paso de pseudocódigo es coherente con «${algorithm.name}»?`, explanation: `Un paso propio del procedimiento es «${firstCodeLine(algorithm)}».`, choices: choices(firstCodeLine(algorithm), others.map(firstCodeLine), `${algorithm.id}-code`) },
-    { id: 'concept', prompt: `¿Qué concepto es necesario para comprender «${algorithm.name}»?`, explanation: `Uno de sus conceptos fundamentales es «${conceptParts[0]}».`, choices: choices(conceptParts[0], foreignConcepts, `${algorithm.id}-concept`) },
-    { id: 'misconception', prompt: `¿Cuál afirmación NO describe correctamente a «${algorithm.name}»?`, explanation: `«${comparisonProfile.invariant}» corresponde a ${comparisonTarget.name}, no a ${algorithm.name}.`, choices: choices(comparisonProfile.invariant, [profile.invariant, profile.principle], `${algorithm.id}-misconception`) },
-    { id: 'comparison', prompt: `¿Qué propiedad diferencia a «${algorithm.name}» de «${comparisonTarget.name}»?`, explanation: `${algorithm.name} se distingue porque ${profile.invariant}.`, choices: choices(profile.invariant, [comparisonProfile.invariant, comparisonProfile.principle, profile.analogy], `${algorithm.id}-comparison`) },
-    { id: 'broken-invariant', prompt: `¿Qué consecuencia tiene romper la propiedad «${profile.invariant}»?`, explanation: `${algorithm.name} dejaría de garantizar su comportamiento correcto hasta restaurar esa propiedad.`, choices: choices('La estructura o el algoritmo deja de garantizar su comportamiento correcto', ['La complejidad se vuelve siempre O(1)', 'Los datos se ordenan automáticamente', 'No ocurre ningún cambio lógico'], `${algorithm.id}-broken-invariant`) },
+    {
+      id: 'visual-recognition', visual,
+      prompt: 'Observa el diagrama. ¿Qué tema representa mejor esta organización?',
+      promptEn: 'Which topic best matches the diagram?',
+      explanation: `El diagrama representa ${name}: ${visual.caption.toLowerCase()}.`,
+      explanationEn: `The diagram illustrates “${nameEn}”. ${visual.captionEn}.`,
+      choices: choices(topic.name, [...visualDistractors, ...outsiders].map(item => item.name), `${id}-visual`),
+    },
+    {
+      id: 'principle',
+      prompt: `¿Cuál es la idea central de «${name}»?`,
+      promptEn: `Which statement describes the main idea behind “${nameEn}”?`,
+      explanation: `${name} ${principle.label}.`,
+      explanationEn: `The key idea is that it ${principle.labelEn}.`,
+      choices: choices(principle, others.map(item => item.principle), `${id}-principle`),
+    },
+    {
+      id: 'invariant',
+      prompt: `Durante cualquier operación válida de «${name}», ¿qué propiedad debe conservarse?`,
+      promptEn: `Which property must every valid operation preserve in “${nameEn}”?`,
+      explanation: `La propiedad esencial es que ${invariant.label}.`,
+      explanationEn: `The invariant is that ${invariant.labelEn}.`,
+      choices: choices(invariant, others.map(item => item.invariant), `${id}-invariant`),
+    },
+    {
+      id: 'scenario',
+      prompt: `¿Qué estructura o algoritmo elegirías para ${useCase.label}?`,
+      promptEn: `Which topic would help you ${useCase.labelEn}?`,
+      explanation: `${name} está diseñado para ${useCase.label}.`,
+      explanationEn: `You can use what you learn in “${nameEn}” to ${useCase.labelEn}.`,
+      choices: choices(topic.name, rotate(outsiders, id).map(item => item.name), `${id}-scenario`),
+    },
+    {
+      id: 'analogy',
+      prompt: `¿Qué analogía ayuda a comprender «${name}»?`,
+      promptEn: `Which analogy best illustrates “${nameEn}”?`,
+      explanation: `Puede imaginarse como ${analogy.label}.`,
+      explanationEn: `Think of ${analogy.labelEn}.`,
+      choices: choices(analogy, others.map(item => item.analogy), `${id}-analogy`),
+    },
+    {
+      id: 'definition',
+      prompt: `¿Qué estructura o algoritmo coincide con esta definición? «${description.label}»`,
+      promptEn: `Which topic matches this description? “${description.labelEn}”`,
+      explanation: `La definición corresponde a ${name}.`,
+      explanationEn: `This describes “${nameEn}”.`,
+      choices: choices(topic.name, rotate(others, `${id}-definition`).map(item => item.name), `${id}-definition`),
+    },
+    {
+      id: 'complexity',
+      prompt: `¿Qué complejidad o conjunto de conceptos corresponde a «${name}»?`,
+      promptEn: `Which complexity or set of concepts matches “${nameEn}”?`,
+      explanation: `Para ${name}, la respuesta correcta es ${complexity.label}.`,
+      explanationEn: `The correct match for “${nameEn}” is ${complexity.labelEn}.`,
+      choices: choices(complexity, others.map(item => item.complexity), `${id}-complexity`),
+    },
+    {
+      id: 'code',
+      prompt: `¿Qué paso de pseudocódigo es coherente con «${name}»?`,
+      promptEn: `Which line of pseudocode fits “${nameEn}”?`,
+      explanation: `Un paso propio del procedimiento es «${code.label}».`,
+      explanationEn: `This procedure includes the step “${code.labelEn}”.`,
+      choices: choices(code, others.map(item => item.code), `${id}-code`),
+    },
+    {
+      id: 'concept',
+      prompt: `¿Qué concepto es necesario para comprender «${name}»?`,
+      promptEn: `Which concept is central to “${nameEn}”?`,
+      explanation: `Uno de sus conceptos fundamentales es «${concepts[0].label}».`,
+      explanationEn: `One key concept is “${concepts[0].labelEn}”.`,
+      choices: choices(concepts[0], foreignConcepts, `${id}-concept`),
+    },
+    {
+      id: 'misconception',
+      prompt: `¿Cuál afirmación NO describe correctamente a «${name}»?`,
+      promptEn: `Which statement does NOT describe “${nameEn}” correctly?`,
+      explanation: `«${comparison.invariant.label}» corresponde a ${comparison.name.label}, no a ${name}.`,
+      explanationEn: `“${comparison.invariant.labelEn}” describes “${comparison.name.labelEn}”, not “${nameEn}”.`,
+      choices: choices(comparison.invariant, [invariant, principle], `${id}-misconception`),
+    },
+    {
+      id: 'comparison',
+      prompt: `¿Qué propiedad diferencia a «${name}» de «${comparison.name.label}»?`,
+      promptEn: `What distinguishes “${nameEn}” from “${comparison.name.labelEn}”?`,
+      explanation: `${name} se distingue porque ${invariant.label}.`,
+      explanationEn: `The distinguishing property of “${nameEn}” is that ${invariant.labelEn}.`,
+      choices: choices(invariant, [comparison.invariant, comparison.principle, analogy], `${id}-comparison`),
+    },
+    {
+      id: 'broken-invariant',
+      prompt: `¿Qué consecuencia tiene romper la propiedad «${invariant.label}»?`,
+      promptEn: `What happens if this rule is broken: “${invariant.labelEn}”?`,
+      explanation: `${name} dejaría de garantizar su comportamiento correcto hasta restaurar esa propiedad.`,
+      explanationEn: 'Correct behavior is no longer guaranteed until the rule is restored.',
+      choices: choices(pair('La estructura o el algoritmo deja de garantizar su comportamiento correcto', 'The structure or algorithm may no longer behave correctly'), [
+        pair('La complejidad se vuelve siempre O(1)', 'The complexity always becomes O(1)'),
+        pair('Los datos se ordenan automáticamente', 'The data is sorted automatically'),
+        pair('No ocurre ningún cambio lógico', 'The behavior stays the same'),
+      ], `${id}-broken-invariant`),
+    },
   ];
-  if (actions.length) {
-    const firstAction = materialActionLabel(actions[0], algorithm);
-    const secondAction = actions[1] ? materialActionLabel(actions[1], algorithm) : null;
-    pool.push({ id: 'operation', prompt: `¿Qué operación es válida para «${algorithm.name}»?`, explanation: `«${firstAction}» forma parte de las operaciones definidas para ${algorithm.name}.`, choices: choices(firstAction, foreignActions, `${algorithm.id}-operation`) });
-    if (secondAction) pool.push({ id: 'operation-pair', prompt: `¿Cuál es otra operación propia de «${algorithm.name}»?`, explanation: `«${secondAction}» también corresponde a ${algorithm.name}.`, choices: choices(secondAction, foreignActions, `${algorithm.id}-operation-pair`) });
-    pool.push({ id: 'invalid-operation', prompt: `¿Qué operación NO es característica de «${algorithm.name}»?`, explanation: `«${foreignActions[0]}» pertenece a otra estructura o algoritmo.`, choices: choices(foreignActions[0], ownActionLabels, `${algorithm.id}-invalid-operation`) });
-  }
+  const [first, second] = actions;
+  if (first) pool.push({
+    id: 'operation',
+    prompt: `¿Qué operación es válida para «${name}»?`,
+    promptEn: `Which operation is supported by “${nameEn}”?`,
+    explanation: `«${first.label}» forma parte de las operaciones definidas para ${name}.`,
+    explanationEn: `“${first.labelEn}” is one of the operations defined for “${nameEn}”.`,
+    choices: choices(first, foreignActions, `${id}-operation`),
+  });
+  if (second) pool.push({
+    id: 'operation-pair',
+    prompt: `¿Cuál es otra operación propia de «${name}»?`,
+    promptEn: `Which other operation does “${nameEn}” support?`,
+    explanation: `«${second.label}» también corresponde a ${name}.`,
+    explanationEn: `“${nameEn}” also supports “${second.labelEn}”.`,
+    choices: choices(second, foreignActions, `${id}-operation-pair`),
+  });
+  // A negative question needs at least two genuine operations as distractors.
+  if (second) pool.push({
+    id: 'invalid-operation',
+    prompt: `¿Qué operación NO es característica de «${name}»?`,
+    promptEn: `Which operation is NOT typical of “${nameEn}”?`,
+    explanation: `«${foreignActions[0].label}» pertenece a otra estructura o algoritmo.`,
+    explanationEn: `“${foreignActions[0].labelEn}” belongs to a different data structure or algorithm.`,
+    choices: choices(foreignActions[0], actions, `${id}-invalid-operation`),
+  });
   return pool;
 }
 
 export function createSectionTest(algorithm) {
-  const pool = questionPool(algorithm);
+  const pool = questionPool(topics.find(item => item.id === algorithm.id));
   const visual = pool.find(question => question.visual);
   const remaining = pool.filter(question => !question.visual).sort((first, second) => hash(`${algorithm.id}-${first.id}`) - hash(`${algorithm.id}-${second.id}`));
   return { id: `${algorithm.id}-${Date.now()}`, algorithmId: algorithm.id, algorithmName: algorithm.name, questions: [visual, ...remaining.slice(0, TEST_LENGTH - 1)] };
@@ -448,30 +597,4 @@ export function gradeSectionTest(test, answers) {
   return { correct, total, percentage: total ? Math.round(correct / total * 100) : 0, passed: total > 0 && correct / total >= 0.6 };
 }
 
-export const SECTION_TEST_STORAGE_KEY = 'dsa-section-test-results-v1';
-export const SECTION_TEST_LOCK_STORAGE_KEY = 'dsa-section-test-locks-v1';
-export const SECTION_TEST_LOCK_DURATION_MS = 45 * 60 * 1000;
-
-function readSectionTestLocks() {
-  try { const value = JSON.parse(window.localStorage.getItem(SECTION_TEST_LOCK_STORAGE_KEY) ?? '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; }
-}
-
-export function lockSectionTest(algorithmId, now = Date.now()) {
-  const lockedUntil = now + SECTION_TEST_LOCK_DURATION_MS;
-  try { const locks = readSectionTestLocks(); window.localStorage.setItem(SECTION_TEST_LOCK_STORAGE_KEY, JSON.stringify({ ...locks, [algorithmId]: lockedUntil })); } catch { /* La cancelación continúa sin almacenamiento. */ }
-  return lockedUntil;
-}
-
-export function getSectionTestLockedUntil(algorithmId, now = Date.now()) {
-  const locks = readSectionTestLocks();
-  const lockedUntil = Number(locks[algorithmId]) || 0;
-  if (lockedUntil <= now && lockedUntil !== 0) {
-    try { delete locks[algorithmId]; window.localStorage.setItem(SECTION_TEST_LOCK_STORAGE_KEY, JSON.stringify(locks)); } catch { /* Se ignora un bloqueo vencido. */ }
-    return 0;
-  }
-  return lockedUntil;
-}
-
-export function saveSectionTestResult(result) {
-  try { const previous = JSON.parse(window.localStorage.getItem(SECTION_TEST_STORAGE_KEY) ?? '[]'); const history = Array.isArray(previous) ? previous : []; window.localStorage.setItem(SECTION_TEST_STORAGE_KEY, JSON.stringify([...history.slice(-99), result])); } catch { /* La evaluación continúa sin almacenamiento. */ }
-}
+export { lockSectionTest, getSectionTestLockedUntil, saveSectionTestResult, SECTION_TEST_STORAGE_KEY, SECTION_TEST_LOCK_STORAGE_KEY, SECTION_TEST_LOCK_DURATION_MS } from './sectionTestStorage.js';

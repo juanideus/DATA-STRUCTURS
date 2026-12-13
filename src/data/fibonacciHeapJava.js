@@ -108,7 +108,8 @@ void consolidate() {
     }
 }`;
 
-export function getFibonacciHeapJava(actionId) {
+export function getFibonacciHeapJava(actionId, language = 'es') {
   const operation = operations[actionId];
-  return operation ? `import java.util.ArrayList;\nimport java.util.HashMap;\n\npublic class FibonacciHeap {\n${operation}\n\n// Estructura y métodos auxiliares usados arriba\n${helpers}\n}` : null;
+  const comment = language === 'en' ? 'Data structure and helper methods used above' : 'Estructura y métodos auxiliares usados arriba';
+  return operation ? `import java.util.ArrayList;\nimport java.util.HashMap;\n\npublic class FibonacciHeap {\n${operation}\n\n// ${comment}\n${helpers}\n}` : null;
 }
